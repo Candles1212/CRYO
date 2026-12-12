@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import NotificationSettings from "@/components/notification-settings";
 
 type Mode = "login" | "signup" | "reset";
 
@@ -104,6 +105,7 @@ export default function Home() {
             <div className="tile"><div className="tile-icon">♧</div><strong>Communities</strong><small>Bring groups and topic-based channels together.</small></div>
             <div className="tile"><div className="tile-icon">⌁</div><strong>Secure by design</strong><small>Client-side encryption will be enabled before message storage is activated.</small></div>
           </div>
+          <NotificationSettings />
           <h3 className="section-title">Your conversations</h3>
           <div className="empty">No conversations yet. Messaging is the next development milestone.</div>
           {notice && <p className="message">{notice}</p>}
