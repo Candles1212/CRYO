@@ -25,6 +25,7 @@ export async function GET() {
       { upsert: true }
     );
     const profile = await db.collection("users").findOne({ authUserId: user.id }, { projection: { _id: 0, authUserId: 0 } });
+    if (profile && !profile.usernameLower && profile.username) await db.collection("users").updateOne({ authUserId: user.id }, { $set: { usernameLower: String(profile.username).toLowerCase() } });
     if (profile?.suspended) return NextResponse.json({ error: "This account has been suspended by the administrator." }, { status: 403 });
     return NextResponse.json({ profile: { ...profile, role } });
   } catch {
