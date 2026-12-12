@@ -4,6 +4,7 @@ import { getDatabase } from "@/lib/mongodb";
 
 export const runtime = "nodejs";
 const ADMIN_EMAIL = "ahmedcottage@gmail.com";
+const isAdminUser = (email?: string | null) => (email || "").trim().toLowerCase() === ADMIN_EMAIL;
 
 async function authenticated() {
   const supabase = await createClient();
@@ -17,7 +18,7 @@ export async function GET() {
     const user = await authenticated();
     if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
     const db = await getDatabase();
-    const role = user.email!.toLowerCase() === ADMIN_EMAIL ? "admin" : "member";
+    const role = isAdminUser(user.email) ? "admin" : "member";
     const fallbackUsername = String(user.user_metadata?.username || user.email!.split("@")[0]).toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20) || "member";
     await db.collection("users").updateOne(
       { authUserId: user.id },
