@@ -120,17 +120,19 @@ export default function Home() {
 
   if(!authReady)return <main className="auth-wrap"><div className="auth-card">Loading CRYO…</div></main>;
 
+  const isAdmin = Boolean(profile && (profile.role === "admin" || profile.email?.trim().toLowerCase() === "ahmedcottage@gmail.com"));
+
   if(profile)return(
     <main className="dashboard">
       <aside className="sidebar">
         <div className="side-brand"><img src="/favicon.svg" alt="CRYO"/>CRYO</div>
         <button className={tab==="chats"?"nav-item active":"nav-item"} onClick={()=>setTab("chats")}>✉ Chats</button>
-        {profile.role==="admin"&&<button className={tab==="admin"?"nav-item active":"nav-item"} onClick={()=>setTab("admin")}>⚙ Admin control</button>}
+        {isAdmin&&<button className={tab==="admin"?"nav-item active":"nav-item"} onClick={()=>setTab("admin")}>⚙ Admin control</button>}
         <div className="side-bottom">Messaging only · CRYO</div>
       </aside>
       <section className="main">
         <header className="topbar"><div><h1>{tab==="admin"?"Admin control":"Messages"}</h1><p className="sub" style={{margin:"6px 0 0"}}>@{profile.username} · {profile.role}</p></div><div className="top-actions"><NotificationSettings/><button className="switch" onClick={signOut}>Sign out</button></div></header>
-        {tab==="admin"&&profile.role==="admin"?(
+        {tab==="admin"&&isAdmin?(
           <section className="admin-panel"><h2>Member management</h2><p className="sub">Only ahmedcottage@gmail.com has administrator access. All other accounts are members.</p><button className="small-action" onClick={()=>loadMembers().catch(e=>setError(e.message))}>Refresh members</button>
             <div className="member-list">{members.map(m=><div className="member-row" key={m.authUserId}><div><strong>@{m.username}</strong><small>{m.email} · {m.role}</small></div>{m.email?.toLowerCase()==="ahmedcottage@gmail.com"?<span className="role-tag">ADMIN</span>:<button className={m.suspended?"small-action":"danger-action"} onClick={()=>toggleMember(m)}>{m.suspended?"Restore member":"Suspend"}</button>}</div>)}</div>
           </section>
