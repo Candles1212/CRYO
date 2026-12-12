@@ -5,7 +5,8 @@ import NotificationSettings from "@/components/notification-settings";
 
 type Mode = "login" | "signup" | "reset";
 type Profile = { authUserId: string; username: string; email: string; role: "admin" | "member"; suspended?: boolean };
-type Member = { authUserId: string; username: string; email: string; role: string; suspended?: boolean };
+type Member = { authUserId: string; username: string; email?: string; role?: string; displayName?: string; suspended?: boolean };
+type Conversation = { authUserId: string; username: string; displayName?: string; lastMessage: string; lastMessageAt: string; lastSenderId: string };
 type Message = { id: string; senderId: string; text: string; createdAt: string };
 
 export default function Home() {
@@ -24,6 +25,8 @@ export default function Home() {
   const [messages,setMessages]=useState<Message[]>([]);
   const [draft,setDraft]=useState("");
   const [members,setMembers]=useState<Member[]>([]);
+  const [conversations,setConversations]=useState<Conversation[]>([]);
+  const [searching,setSearching]=useState(false);
   const [tab,setTab]=useState<"chats"|"admin">("chats");
 
   const loadProfile=useCallback(async()=>{
@@ -75,11 +78,19 @@ export default function Home() {
     await createClient().auth.signOut();setProfile(null);setActive(null);setMessages([]);setNotice("Signed out.");
   }
 
+  const loadConversations=useCallback(async()=>{
+    const r=await fetch("/api/conversations",{cache:"no-store"});const d=await r.json();
+    if(!r.ok)throw new Error(d.error||"Could not load conversations.");
+    setConversations(d.conversations||[]);
+  },[]);
+
   async function searchUsers(value:string){
     setQuery(value);
     if(value.trim().length<2){setResults([]);return;}
-    try{const r=await fetch("/api/users/search?q="+encodeURIComponent(value),{cache:"no-store"});const d=await r.json();if(r.ok)setResults(d.users||[]);}
+    setSearching(true);
+    try{const r=await fetch("/api/users/search?q="+encodeURIComponent(value),{cache:"no-store"});const d=await r.json();if(r.ok)setResults(d.users||[]);else setError(d.error||"Could not search members.");}
     catch{setError("Could not search members.");}
+    finally{setSearching(false);}
   }
 
   async function openChat(member:Member){
@@ -101,6 +112,7 @@ export default function Home() {
       const r=await fetch("/api/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recipientId:active.authUserId,text})});
       const d=await r.json();if(!r.ok)throw new Error(d.error||"Message failed.");
       await refreshMessages();
+      await loadConversations();
     }catch(e){setDraft(text);setError(e instanceof Error?e.message:"Message failed.");}
   }
 
@@ -116,6 +128,7 @@ export default function Home() {
   }
 
   useEffect(()=>{if(tab==="admin"&&profile?.role==="admin")loadMembers().catch(e=>setError(e.message));},[tab,profile]);
+  useEffect(()=>{if(profile)loadConversations().catch(e=>setError(e.message));},[profile,loadConversations]);
   useEffect(()=>{if(!active)return;const id=window.setInterval(()=>refreshMessages().catch(()=>{}),5000);return()=>window.clearInterval(id);},[active]);
 
   if(!authReady)return <main className="auth-wrap"><div className="auth-card">Loading CRYO…</div></main>;
@@ -138,7 +151,7 @@ export default function Home() {
           </section>
         ):(
           <div className="messenger">
-            <aside className="chat-list"><h2>Start a chat</h2><input className="search-input" value={query} onChange={e=>searchUsers(e.target.value)} placeholder="Find member by username…"/>{results.map(m=><button className="search-result" key={m.authUserId} onClick={()=>openChat(m)}><span className="avatar">{m.username.slice(0,1).toUpperCase()}</span><span>@{m.username}</span></button>)}<p className="hint">Search usernames to start a private text conversation.</p>{active&&<div className="active-person"><span className="avatar">{active.username.slice(0,1).toUpperCase()}</span><strong>@{active.username}</strong></div>}</aside>
+            <aside className="chat-list"><div className="inbox-title"><div><h2>Messages</h2><p className="hint">Your private conversations</p></div><span className="inbox-count">{conversations.length}</span></div><div className="member-finder"><label htmlFor="member-search">Find people</label><div className="finder-wrap"><span>⌕</span><input id="member-search" className="search-input" value={query} onChange={e=>searchUsers(e.target.value)} placeholder="Search by username…"/></div>{query.trim().length>=2&&<div className="search-results">{searching?<p className="hint">Searching members…</p>:results.length?results.map(m=><button className="search-result" key={m.authUserId} onClick={()=>openChat(m)}><span className="avatar">{(m.username||"?").slice(0,1).toUpperCase()}</span><span><strong>@{m.username}</strong><small>Member · Start chat</small></span></button>):<p className="hint">No members found. Try another username.</p>}</div>}</div><div className="conversation-heading">RECENT CHATS</div><div className="conversation-list">{conversations.length?conversations.map(chat=><button className={active?.authUserId===chat.authUserId?"conversation-item selected":"conversation-item"} key={chat.authUserId} onClick={()=>openChat({authUserId:chat.authUserId,username:chat.username})}><span className="avatar">{(chat.username||"?").slice(0,1).toUpperCase()}</span><span className="conversation-copy"><strong>@{chat.username}</strong><small>{chat.lastSenderId===profile.authUserId?"You: ":""}{chat.lastMessage}</small></span><time>{new Date(chat.lastMessageAt).toLocaleDateString()}</time></button>):<div className="inbox-empty">No chats yet.<br/>Find a member above to start one.</div>}</div></aside>
             <section className="chat-window">{active? <><header className="chat-header"><div><strong>@{active.username}</strong><small>Private chat</small></div><button className="small-action" onClick={()=>refreshMessages()}>Refresh</button></header><div className="message-feed">{messages.length?messages.map(m=><div key={m.id} className={m.senderId===profile.authUserId?"bubble mine":"bubble"}><p>{m.text}</p><small>{new Date(m.createdAt).toLocaleString()}</small></div>):<div className="empty">No messages yet. Say hello!</div>}</div><form className="composer" onSubmit={sendMessage}><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Write a message…" maxLength={4000}/><button className="primary" disabled={!draft.trim()}>Send</button></form></>:<div className="empty chat-empty">Choose a member by username to start messaging.</div>}</section>
           </div>
         )}
