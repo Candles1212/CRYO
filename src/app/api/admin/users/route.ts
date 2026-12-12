@@ -3,10 +3,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getDatabase } from "@/lib/mongodb";
 export const runtime = "nodejs";
 const ADMIN_EMAIL = "ahmedcottage@gmail.com";
+const isAdminEmail = (email?: string | null) => (email || "").trim().toLowerCase() === ADMIN_EMAIL;
 async function dbForAdmin() {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || user?.email?.toLowerCase() !== ADMIN_EMAIL) return null;
+  if (error || !isAdminEmail(user?.email)) return null;
   return getDatabase();
 }
 export async function GET() {
@@ -25,7 +26,7 @@ export async function PATCH(request: Request) {
     const userId = typeof body?.userId === "string" ? body.userId : "";
     if (!userId) return NextResponse.json({ error: "Member ID required." }, { status: 400 });
     const target = await db.collection("users").findOne({ authUserId: userId });
-    if (!target || target.email?.toLowerCase() === ADMIN_EMAIL) return NextResponse.json({ error: "Member not found or protected." }, { status: 404 });
+    if (!target || isAdminEmail(target.email)) return NextResponse.json({ error: "Member not found or protected." }, { status: 404 });
     await db.collection("users").updateOne({ authUserId: userId }, { $set: { suspended: body?.suspended === true, role: "member", updatedAt: new Date() } });
     return NextResponse.json({ ok: true });
   } catch { return NextResponse.json({ error: "Could not update member." }, { status: 500 }); }
