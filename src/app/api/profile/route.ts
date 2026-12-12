@@ -13,6 +13,17 @@ async function authenticated() {
   return data.user;
 }
 
+function logDatabaseError(context: string, error: unknown) {
+  const err = error as { name?: string; code?: string | number; message?: string };
+  // Never log connection strings, credentials, tokens, or full error objects.
+  console.error("[CRYO database]", {
+    context,
+    name: err?.name || "UnknownError",
+    code: err?.code || "NO_CODE",
+    message: (err?.message || "Unknown database error").slice(0, 240),
+  });
+}
+
 export async function GET() {
   try {
     const user = await authenticated();
@@ -29,8 +40,9 @@ export async function GET() {
     if (profile && !profile.usernameLower && profile.username) await db.collection("users").updateOne({ authUserId: user.id }, { $set: { usernameLower: String(profile.username).toLowerCase() } });
     if (profile?.suspended) return NextResponse.json({ error: "This account has been suspended by the administrator." }, { status: 403 });
     return NextResponse.json({ profile: { ...profile, role } });
-  } catch {
-    return NextResponse.json({ error: "Could not load your profile. Check the database connection." }, { status: 500 });
+  } catch (error) {
+    logDatabaseError("profile GET", error);
+    return NextResponse.json({ error: "Your Supabase sign-in succeeded, but CRYO could not reach its MongoDB database. Check the CRYO database connection settings." }, { status: 503 });
   }
 }
 
@@ -44,7 +56,7 @@ export async function POST(request: Request) {
     const db = await getDatabase();
     const users = db.collection("users");
     await users.createIndex({ usernameLower: 1 }, { unique: true });
-    const role = user.email!.toLowerCase() === ADMIN_EMAIL ? "admin" : "member";
+    const role = isAdminUser(user.email) ? "admin" : "member";
     try {
       await users.updateOne(
         { authUserId: user.id },
@@ -56,7 +68,8 @@ export async function POST(request: Request) {
       throw e;
     }
     return NextResponse.json({ ok: true, username, role });
-  } catch {
-    return NextResponse.json({ error: "Could not save your profile." }, { status: 500 });
+  } catch (error) {
+    logDatabaseError("profile POST", error);
+    return NextResponse.json({ error: "Could not save your profile because the database connection failed." }, { status: 503 });
   }
 }
