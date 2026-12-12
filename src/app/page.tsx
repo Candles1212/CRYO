@@ -52,7 +52,7 @@ export default function Home() {
         }
       } else if (mode === "reset") {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/reset-password`,
+          redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
         });
         if (resetError) throw resetError;
         setNotice("If an account exists for this email, a password reset link has been sent.");
