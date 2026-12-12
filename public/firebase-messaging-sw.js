@@ -16,9 +16,12 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title || "CRYO";
+  // FCM automatically displays notification payloads in the background.
+  // Only create a notification here for data-only messages to avoid duplicates.
+  if (payload.notification) return;
+  const title = payload.data?.title || "CRYO";
   const options = {
-    body: payload.notification?.body || "You have a new notification.",
+    body: payload.data?.body || "You have a new notification.",
     icon: "/favicon.svg",
     data: payload.data || {}
   };
