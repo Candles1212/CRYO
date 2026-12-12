@@ -5,7 +5,7 @@ importScripts("https://www.gstatic.com/firebasejs/12.6.0/firebase-app-compat.js"
 importScripts("https://www.gstatic.com/firebasejs/12.6.0/firebase-messaging-compat.js");
 
 firebase.initializeApp({
-  apiKey: "REPLACE_WITH_FIREBASE_API_KEY",
+  apiKey: "AIzaSyBceoGm9EwcJ4JpvAr3kNYp_HJ_ODdKahA",
   authDomain: "cryo-notifications.firebaseapp.com",
   projectId: "cryo-notifications",
   storageBucket: "cryo-notifications.firebasestorage.app",
