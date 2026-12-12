@@ -31,12 +31,15 @@ export async function GET() {
     const db = await getDatabase();
     const role = isAdminUser(user.email) ? "admin" : "member";
     const fallbackUsername = String(user.user_metadata?.username || user.email!.split("@")[0]).toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20) || "member";
+    // Another member may already own this default name (e.g. same email prefix on another domain).
+    const taken = await db.collection("users").findOne({ usernameLower: fallbackUsername, authUserId: { $ne: user.id } });
+    const newUsername = taken ? `${fallbackUsername.slice(0, 13)}_${user.id.slice(0, 6)}` : fallbackUsername;
     await db.collection("users").updateOne(
       { authUserId: user.id },
-      { $set: { email: user.email!.toLowerCase(), role, updatedAt: new Date() }, $setOnInsert: { authUserId: user.id, username: fallbackUsername, usernameLower: fallbackUsername, displayName: fallbackUsername, suspended: false, createdAt: new Date() } },
+      { $set: { email: user.email!.toLowerCase(), role, updatedAt: new Date() }, $setOnInsert: { authUserId: user.id, username: newUsername, usernameLower: newUsername, displayName: newUsername, suspended: false, createdAt: new Date() } },
       { upsert: true }
     );
-    const profile = await db.collection("users").findOne({ authUserId: user.id }, { projection: { _id: 0, authUserId: 0 } });
+    const profile = await db.collection("users").findOne({ authUserId: user.id }, { projection: { _id: 0 } });
     if (profile && !profile.usernameLower && profile.username) await db.collection("users").updateOne({ authUserId: user.id }, { $set: { usernameLower: String(profile.username).toLowerCase() } });
     if (profile?.suspended) return NextResponse.json({ error: "This account has been suspended by the administrator." }, { status: 403 });
     return NextResponse.json({ profile: { ...profile, role } });
