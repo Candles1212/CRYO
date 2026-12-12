@@ -55,7 +55,7 @@ export default function Home() {
     return (
       <main className="dashboard">
         <aside className="sidebar">
-          <div className="side-brand"><img src="/cryo-logo.png" alt="CRYO logo" /> CRYO</div>
+          <div className="side-brand"><img src="/favicon.svg" alt="CRYO logo" /> CRYO</div>
           <div className="nav-item active">◉ &nbsp; Chats</div>
           <div className="nav-item">♧ &nbsp; Groups</div>
           <div className="nav-item">⌕ &nbsp; Discover</div>
@@ -91,7 +91,7 @@ export default function Home() {
     <main className="auth-wrap">
       <section className="brand-side">
         <div>
-          <img className="brand-logo" src="/cryo-logo.png" alt="CRYO app icon" />
+          <img className="brand-logo" src="/favicon.svg" alt="CRYO app icon" />
           <div className="brand-word">CRYO</div>
           <div className="brand-tag">Connect. Communicate. Stay Private.</div>
         </div>
