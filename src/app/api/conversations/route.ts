@@ -12,18 +12,17 @@ export async function GET() {
     if (!profile) return NextResponse.json({ error: "Active member profile required." }, { status: 403 });
     const latest = await db.collection("messages").aggregate([
       { $match: { participants: user.id } },
+      { $project: { senderId: 1, text: 1, createdAt: 1, peerId: { $cond: [{ $eq: ["$senderId", user.id] }, "$recipientId", "$senderId"] } } },
       { $sort: { createdAt: -1 } },
-      { $group: { _id: "$participants", message: { $first: "$$ROOT" } } },
-      { $project: { message: 1, peerId: { $arrayElemAt: [{ $filter: { input: "$_id", as: "id", cond: { $ne: ["$$id", user.id] } } }, 0] } } },
-      { $match: { peerId: { $type: "string" } } },
+      { $group: { _id: "$peerId", message: { $first: "$$ROOT" } } },
       { $sort: { "message.createdAt": -1 } },
       { $limit: 100 }
     ]).toArray();
-    const ids = latest.map(x => x.peerId);
+    const ids = latest.map(x => x._id);
     const people = await db.collection("users").find({ authUserId: { $in: ids }, suspended: { $ne: true } }, { projection: { _id: 0, authUserId: 1, username: 1, displayName: 1 } }).toArray();
     const byId = new Map(people.map(p => [p.authUserId, p]));
     const conversations = latest.flatMap(x => {
-      const person = byId.get(x.peerId);
+      const person = byId.get(x._id);
       if (!person) return [];
       return [{ authUserId: person.authUserId, username: person.username, displayName: person.displayName, lastMessage: x.message.text, lastMessageAt: x.message.createdAt, lastSenderId: x.message.senderId }];
     });
