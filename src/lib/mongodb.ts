@@ -13,10 +13,17 @@ export async function getDatabase(): Promise<Db> {
 
   if (!global.cryoMongoClientPromise) {
     const client = new MongoClient(uri, {
-      maxPoolSize: 10,
+      maxPoolSize: 8,
       serverSelectionTimeoutMS: 8000,
+      connectTimeoutMS: 8000,
+      retryWrites: true,
     });
-    global.cryoMongoClientPromise = client.connect();
+
+    global.cryoMongoClientPromise = client.connect().catch((error: unknown) => {
+      // A failed connection must not poison the warm serverless instance.
+      global.cryoMongoClientPromise = undefined;
+      throw error;
+    });
   }
 
   return (await global.cryoMongoClientPromise).db(dbName);
