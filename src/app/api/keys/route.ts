@@ -16,7 +16,8 @@ async function context() {
     authUserId: user.id,
     suspended: { $ne: true },
   });
-  return profile ? { userId: user.id, db } : null;
+  const isAdmin = (user.email || "").trim().toLowerCase() === "ahmedcottage@gmail.com";
+  return profile ? { userId: user.id, db, isAdmin } : null;
 }
 
 function validPublicKey(value: unknown): value is JsonWebKey {
@@ -69,8 +70,8 @@ export async function POST(request: Request) {
     const keys = ctx.db.collection("e2ee_keys");
     await keys.createIndex({ userId: 1 }, { unique: true });
     const existing = await keys.findOne({ userId: ctx.userId });
-    if (existing && existing.keyId !== body.keyId && body.reset !== true) {
-      return fail("An encryption key is already registered. Confirm a key reset to replace it.", 409);
+    if (existing && existing.keyId !== body.keyId && !(body.reset === true && ctx.isAdmin)) {
+      return fail("An encryption key is already registered. Ask the CRYO admin to reset it.", 409);
     }
     if (!existing || existing.keyId !== body.keyId) {
       await keys.updateOne({ userId: ctx.userId }, { $set: {

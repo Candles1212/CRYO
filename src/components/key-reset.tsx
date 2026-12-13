@@ -19,6 +19,7 @@ function openDb(): Promise<IDBDatabase> {
 /** Shown only when this browser's private key is missing or out of date. */
 export default function KeyReset() {
   const [userId, setUserId] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,7 +27,9 @@ export default function KeyReset() {
     (async () => {
       const [profile, keys] = await Promise.all([fetch("/api/profile", { cache: "no-store" }), fetch("/api/keys", { cache: "no-store" })]);
       if (!profile.ok || !keys.ok) return;
-      const id = (await profile.json()).profile?.authUserId;
+      const me = (await profile.json()).profile;
+      const id = me?.authUserId;
+      setIsAdmin(me?.role === "admin");
       const remote = (await keys.json()).identity;
       if (!id || !remote) return;
       const db = await openDb();
@@ -62,7 +65,9 @@ export default function KeyReset() {
   return (
     <div style={{ position: "fixed", left: 12, right: 12, top: "40%", zIndex: 50, padding: 16, borderRadius: 14, background: "#10233f", color: "#fff", textAlign: "center" }}>
       <p>This browser does not have your current chat key.</p>
-      <button className="small-action" disabled={busy} onClick={reset}>{busy ? "Resetting…" : "Reset key and chat here"}</button>
+      {isAdmin
+        ? <button className="small-action" disabled={busy} onClick={reset}>{busy ? "Resetting…" : "Reset key and chat here"}</button>
+        : <p>Ask the CRYO admin to reset your key.</p>}
       <button className="small-action" onClick={() => setUserId("")}>Not now</button>
       {error && <p>{error}</p>}
     </div>

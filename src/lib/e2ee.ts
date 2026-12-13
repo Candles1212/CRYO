@@ -36,6 +36,8 @@ async function readIdentity(userId: string): Promise<StoredIdentity | null> {
   }).finally(() => db.close());
 }
 async function saveIdentity(identity: StoredIdentity): Promise<void> {
+  // Ask the browser not to evict the private key when storage runs low.
+  void navigator.storage?.persist?.().catch(() => false);
   const db = await openKeyDatabase();
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
@@ -145,6 +147,8 @@ export async function decryptMessage(
   payload: EncryptedPayload, viewerId: string, senderId: string, recipientId: string,
 ): Promise<string> {
   if (payload.version !== 1 || !payload.messageId || !payload.envelopes?.[viewerId]) throw new Error("Unsupported or incomplete encrypted message.");
+  // A message you did not send was addressed to you.
+  if (viewerId !== senderId) recipientId = viewerId;
   const local = await readIdentity(viewerId);
   if (!local) throw new Error("This device does not have the private encryption key for this account.");
   const envelope = payload.envelopes[viewerId];
