@@ -214,5 +214,5 @@ function Panel({ title, subtitle, children }: { title: string; subtitle: string;
   return <section className="cryo-panel"><header><div><h3>{title}</h3><p>{subtitle}</p></div></header>{children}</section>;
 }
 function ActivityList({ items }: { items: ActivityItem[] }) {
-  return items.length ? <div className="cryo-activity-list">{items.map((item, index) => <div className="cryo-activity-row" key={index}><span className="cryo-activity-icon"><Activity size={16} /></span><div><strong>{(item.action || "admin.action").replace(/\\./g, " ")}</strong><small>{item.actor || "Admin"} · {item.target || "—"}{item.details ? ` · ${item.details}` : ""}</small></div><time>{date(item.createdAt)}</time></div>)}</div> : <div className="cryo-empty-cell">No admin actions recorded yet.</div>;
+  return items.length ? <div className="cryo-activity-list">{items.map((item, index) => <div className="cryo-activity-row" key={index}><span className="cryo-activity-icon"><Activity size={16} /></span><div><strong>{(item.action || "admin.action").split(".").join(" ")}</strong><small>{item.actor || "Admin"} · {item.target || "—"}{item.details ? ` · ${item.details}` : ""}</small></div><time>{date(item.createdAt)}</time></div>)}</div> : <div className="cryo-empty-cell">No admin actions recorded yet.</div>;
 }
