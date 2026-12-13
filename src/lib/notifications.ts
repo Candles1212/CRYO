@@ -1,27 +1,28 @@
 "use client";
 
-import { getToken, onMessage } from "firebase/messaging";
-import { getFirebaseMessaging } from "@/lib/firebase";
+const toBytes = (key: string) => {
+  const base64 = (key + "=".repeat((4 - (key.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+};
 
+// Returns this device's push subscription as a JSON string, or null if not allowed.
 export async function enablePushNotifications(): Promise<string | null> {
-  if (!("Notification" in window) || !("serviceWorker" in navigator)) return null;
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") return null;
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+  if ((await Notification.requestPermission()) !== "granted") return null;
+  const publicKey = process.env.NEXT_PUBLIC_PUSH_PUBLIC_KEY;
+  if (!publicKey) throw new Error("Push key is not configured.");
+  const key = toBytes(publicKey);
 
-  const messaging = await getFirebaseMessaging();
-  if (!messaging) return null;
-
-  const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
-  const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
-  if (!vapidKey) throw new Error("Firebase Web Push VAPID key is not configured.");
-
-  return getToken(messaging, { vapidKey, serviceWorkerRegistration: registration });
-}
-
-export async function listenForForegroundNotifications(
-  callback: (payload: unknown) => void,
-): Promise<(() => void) | null> {
-  const messaging = await getFirebaseMessaging();
-  if (!messaging) return null;
-  return onMessage(messaging, callback);
+  await navigator.serviceWorker.register("/sw.js");
+  const registration = await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (subscription) {
+    const old = new Uint8Array(subscription.options.applicationServerKey || new ArrayBuffer(0));
+    if (old.join() !== key.join()) {
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+  }
+  subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  return JSON.stringify(subscription);
 }

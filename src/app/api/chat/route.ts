@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { createClient } from "@/lib/supabase/server";
 import { getDatabase } from "@/lib/mongodb";
+import { notify } from "@/lib/push";
 export const runtime = "nodejs";
 
 const EMOJIS = ["👍", "❤️", "😂", "😮", "😢"];
@@ -13,7 +14,7 @@ async function context() {
   if (!user) return null;
   const db = await getDatabase();
   const me = await db.collection("users").findOne({ authUserId: user.id, suspended: { $ne: true } });
-  return me ? { id: user.id, db } : null;
+  return me ? { id: user.id, name: String(me.username), db } : null;
 }
 
 export async function GET(request: Request) {
@@ -48,6 +49,8 @@ export async function POST(request: Request) {
       replyText = String(original?.text || "").slice(0, 100);
     }
     await col.insertOne({ senderId: ctx.id, recipientId: to, participants: [ctx.id, to], text, replyText, createdAt: new Date() });
+    // The message is already saved, so a push problem must not fail the send.
+    await notify(ctx.db, to, { title: `@${ctx.name}`, body: "New message on CRYO", tag: ctx.id }).catch(() => {});
     return NextResponse.json({ ok: true });
   } catch { return fail("Message could not be sent.", 500); }
 }
