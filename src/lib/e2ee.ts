@@ -206,3 +206,9 @@ export async function runEncryptionSelfTest(): Promise<boolean> {
     await Promise.all([deleteIdentity(senderId), deleteIdentity(recipientId)]);
   }
 }
+
+
+/** Return null only when a peer has not enrolled an encryption identity yet. */
+export async function getPublicIdentityIfRegistered(userId: string): Promise<PublicIdentity | null> {
+  return serverIdentity(userId);
+}
