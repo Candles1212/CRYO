@@ -44,3 +44,41 @@
 .empty{width:min(calc(100% - 40px),700px);align-self:center;text-align:center;color:#9ba6b9;padding:26px 18px;border:1px dashed rgba(193,198,215,.18);border-radius:15px;font-size:12px;line-height:1.6}
 @media(min-width:900px){.app{min-height:100svh}.bar{padding-left:34px;padding-right:34px}.list{padding-top:14px}.row{padding:15px 14px}.feed{padding-top:28px}}
 @media(max-width:600px){.app{width:100%;border:0;min-height:100svh}.bar{padding:11px 12px;min-height:62px;gap:8px}.bar h1{font-size:18px}.logo{width:32px;height:32px}.icon{min-width:34px;min-height:34px}.search{width:calc(100% - 28px);margin:15px auto 8px}.tabs{width:calc(100% - 28px)}.list{padding:4px 9px 20px}.row{gap:11px;padding:12px 8px}.avatar{width:42px;height:42px;flex-basis:42px}.profile{width:calc(100% - 30px);padding:24px 0 34px}.feed{padding:14px 11px;max-height:calc(100svh - 150px)}.msg{max-width:88%;font-size:12px;padding:10px 12px}.compose{padding:9px 10px calc(9px + env(safe-area-inset-bottom,0px));gap:6px}.compose input{padding:12px 14px}.send{width:41px;height:41px;flex-basis:41px}.tools{padding:9px 10px}.tools button{padding:7px 10px}}
+
+/* Premium chat refinement */
+.app{background:#0b141a;color:#e9f1f3;border-color:rgba(190,211,220,.08);box-shadow:0 0 80px rgba(0,0,0,.16)}
+.bar{background:rgba(10,22,28,.92);border-color:rgba(190,211,220,.1);backdrop-filter:blur(22px)}
+.bar h1{color:#e8f5f1}
+.icon{border-radius:12px;color:#dcebe7}
+.icon:hover{background:rgba(32,168,132,.12);border-color:rgba(32,168,132,.18)}
+.search,.compose input{background:#14232a;border-color:rgba(190,211,220,.13);border-radius:14px;color:#edf7f4}
+.search:focus,.compose input:focus{border-color:#39b995;box-shadow:0 0 0 4px rgba(32,168,132,.1)}
+.tabs{background:#0c171d;border-color:rgba(190,211,220,.1)}
+.tabs button,.nav button{border-radius:12px}
+.tabs .on{background:#168c70;color:#fff}
+.list{padding-top:10px}
+.row{border-radius:14px;border-bottom-color:rgba(190,211,220,.08);padding:14px 12px}
+.row:hover{background:rgba(32,168,132,.07);border-color:rgba(32,168,132,.14)}
+.avatar{background:linear-gradient(145deg,#218d73,#185d54);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.copy small{color:#91a5ad}
+.meta{color:#82979e}
+.badge,.send{background:#20a884;box-shadow:0 6px 18px rgba(32,168,132,.2)}
+.nav{background:rgba(10,22,28,.94);border-color:rgba(190,211,220,.1);backdrop-filter:blur(22px)}
+.nav .on{background:rgba(32,168,132,.13);color:#8ce0c3}
+.feed{scrollbar-width:thin;scrollbar-color:#29443f transparent}
+.day{background:#17272d;border-color:rgba(190,211,220,.1);color:#a9bfbd}
+.msg{background:#17272d;border-color:rgba(190,211,220,.08);border-radius:17px 17px 17px 5px}
+.mine{background:linear-gradient(145deg,#176d59,#145747);border-color:rgba(88,201,165,.18);border-radius:17px 17px 5px 17px}
+.quote{border-left-color:#55cba7;background:rgba(5,18,16,.24)}
+.time{color:rgba(226,242,237,.62)}
+.read{color:#80e0c0}
+.tools{background:#101d23;border-color:rgba(190,211,220,.09)}
+.tools button{background:#1c3037;border-color:rgba(190,211,220,.1);border-radius:12px}
+.tools button:hover{border-color:#36b895;color:#a5e8d3}
+.compose{background:rgba(10,22,28,.96);border-color:rgba(190,211,220,.1);backdrop-filter:blur(22px)}
+.send{border-radius:14px}
+.profile-card{background:linear-gradient(145deg,#17272e,#111e24);border-color:rgba(190,211,220,.1)}
+.profile-key{background:#0b171d;border-color:rgba(190,211,220,.1)}
+.profile .small-action{background:#1b3037;border-color:rgba(190,211,220,.12);color:#9ce2ca}
+.profile .danger-action{border-radius:12px}
+@media(max-width:600px){.row{padding:12px 8px}.bar{background:rgba(10,22,28,.96)}}
