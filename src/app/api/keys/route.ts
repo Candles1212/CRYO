@@ -67,6 +67,7 @@ export async function POST(request: Request) {
     if (body.keyId !== expectedId) return fail("Encryption key fingerprint does not match.", 400);
 
     const keys = ctx.db.collection("e2ee_keys");
+    await keys.createIndex({ userId: 1 }, { unique: true });
     const existing = await keys.findOne({ userId: ctx.userId });
     if (existing && existing.keyId !== body.keyId) {
       return fail("An encryption key is already registered. Key replacement is blocked until a verified recovery and rotation flow exists.", 409);
