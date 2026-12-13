@@ -131,6 +131,16 @@ export default function Chat() {
     } catch (e) { setDraft(text); show(e); }
   }
 
+  async function reportPeer() {
+    if (!peer) return;
+    const reason = window.prompt("Report reason: spam, harassment, impersonation, inappropriate_profile, other");
+    if (!reason) return;
+    try {
+      await api("/api/reports", "POST", { reportedUserId: peer.authUserId, reason: reason.trim().toLowerCase(), details: "" });
+      setError("Report submitted for admin review.");
+    } catch (e) { show(e); }
+  }
+
   async function signOut() {
     await createClient().auth.signOut();
     window.location.href = "/";
@@ -191,6 +201,7 @@ export default function Chat() {
         <button className={s.icon} onClick={() => open(null)}>←</button>
         {avatar(peer)}
         <span className={s.who}><strong>@{peer.username}</strong><small>{seen}</small></span>
+        <button className={s.icon} onClick={reportPeer} aria-label="Report member" title="Report member">⚑</button>
         <button className={s.icon} onClick={() => setShowVerification(!showVerification)} aria-label="Verify encryption keys">🔐</button>
         <button className={s.icon} onClick={() => setFind(find === null ? "" : null)}>🔍</button>
       </header>
