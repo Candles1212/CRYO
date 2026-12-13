@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ObjectId } from "mongodb";
+import { ObjectId, type Db } from "mongodb";
 import { createClient } from "@/lib/supabase/server";
 import { getDatabase } from "@/lib/mongodb";
 import { notify } from "@/lib/push";
@@ -17,26 +17,33 @@ async function context() {
   return me ? { id: user.id, name: String(me.username), db } : null;
 }
 
-function validEncryptedPayload(value: any): boolean {
-  if (!value || value.version !== 1 || typeof value.messageId !== "string" ||
+function validEncryptedPayload(input: unknown): boolean {
+  if (!input || typeof input !== "object") return false;
+  const value = input as Record<string, unknown>;
+  if (value.version !== 1 || typeof value.messageId !== "string" ||
       !/^[0-9a-f-]{36}$/i.test(value.messageId) ||
       typeof value.nonce !== "string" || value.nonce.length !== 16 ||
       typeof value.ciphertext !== "string" || value.ciphertext.length < 23 || value.ciphertext.length > 24000 ||
       typeof value.senderKeyId !== "string" || value.senderKeyId.length !== 43 ||
       typeof value.recipientKeyId !== "string" || value.recipientKeyId.length !== 43 ||
       !value.envelopes || typeof value.envelopes !== "object") return false;
-  return Object.values(value.envelopes).every((entry: any) =>
-    entry && typeof entry === "object" &&
-    entry.ephemeralPublicKey?.kty === "EC" && entry.ephemeralPublicKey?.crv === "P-256" &&
-    typeof entry.ephemeralPublicKey?.x === "string" && /^[A-Za-z0-9_-]{43}$/.test(entry.ephemeralPublicKey.x) && typeof entry.ephemeralPublicKey?.y === "string" && /^[A-Za-z0-9_-]{43}$/.test(entry.ephemeralPublicKey.y) &&
-    typeof entry.salt === "string" && entry.salt.length === 22 &&
-    typeof entry.nonce === "string" && entry.nonce.length === 16 &&
-    typeof entry.wrappedKey === "string" && entry.wrappedKey.length >= 60 && entry.wrappedKey.length <= 128 &&
-    typeof entry.recipientKeyId === "string" && entry.recipientKeyId.length === 43
-  );
+  return Object.values(value.envelopes as Record<string, unknown>).every((candidate: unknown) => {
+    if (!candidate || typeof candidate !== "object") return false;
+    const entry = candidate as Record<string, unknown>;
+    const ephemeral = entry.ephemeralPublicKey;
+    if (!ephemeral || typeof ephemeral !== "object") return false;
+    const publicKey = ephemeral as Record<string, unknown>;
+    return publicKey.kty === "EC" && publicKey.crv === "P-256" &&
+      typeof publicKey.x === "string" && /^[A-Za-z0-9_-]{43}$/.test(publicKey.x) &&
+      typeof publicKey.y === "string" && /^[A-Za-z0-9_-]{43}$/.test(publicKey.y) &&
+      typeof entry.salt === "string" && entry.salt.length === 22 &&
+      typeof entry.nonce === "string" && entry.nonce.length === 16 &&
+      typeof entry.wrappedKey === "string" && entry.wrappedKey.length >= 60 && entry.wrappedKey.length <= 128 &&
+      typeof entry.recipientKeyId === "string" && entry.recipientKeyId.length === 43;
+  });
 }
 
-async function validateParticipantsKeys(db: any, senderId: string, recipientId: string, encrypted: any) {
+async function validateParticipantsKeys(db: Db, senderId: string, recipientId: string, encrypted: any) {
   const [senderKey, recipientKey] = await Promise.all([
     db.collection("e2ee_keys").findOne({ userId: senderId }),
     db.collection("e2ee_keys").findOne({ userId: recipientId }),
