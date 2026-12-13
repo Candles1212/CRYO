@@ -43,7 +43,8 @@ export default function Chat() {
   const [peerVerified, setPeerVerified] = useState(false);
   const [tab, setTab] = useState<"chats" | "profile">("chats");
   const [onlyUnread, setOnlyUnread] = useState(false);
-  const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string } | null>(null);\n  const [myFingerprint, setMyFingerprint] = useState("");
+  const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string } | null>(null);
+  const [myFingerprint, setMyFingerprint] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const typedAt = useRef(0);
   const show = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
