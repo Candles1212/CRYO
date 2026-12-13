@@ -43,7 +43,9 @@ function validEncryptedPayload(input: unknown): boolean {
   });
 }
 
-async function validateParticipantsKeys(db: Db, senderId: string, recipientId: string, encrypted: any) {
+type EncryptedKeyReferences = { senderKeyId: string; recipientKeyId: string; envelopes: Record<string, { recipientKeyId: string }> };
+
+async function validateParticipantsKeys(db: Db, senderId: string, recipientId: string, encrypted: EncryptedKeyReferences) {
   const [senderKey, recipientKey] = await Promise.all([
     db.collection("e2ee_keys").findOne({ userId: senderId }),
     db.collection("e2ee_keys").findOne({ userId: recipientId }),
