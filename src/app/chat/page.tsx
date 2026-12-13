@@ -194,8 +194,8 @@ export default function Chat() {
       {showVerification && <div className={s.tools} style={{ display: "block", overflowWrap: "anywhere" }}>
         <strong>Encryption safety numbers</strong>
         <p>Compare these codes with {peer.username} using a separate trusted channel. If they do not match on both devices, do not send sensitive messages.</p>
-        <small>Your code</small><p>{verificationCodes?.mine || "Loading…"}</p>
-        <small>@{peer.username}&apos;s code</small><p>{verificationCodes?.peer || "Loading…"}</p>
+        <small>Your code</small><p>{verificationCodes?.mine || "Not registered yet"}</p>
+        <small>@{peer.username}&apos;s code</small><p>{verificationCodes?.peer || "Not registered yet"}</p>
         <button onClick={() => setShowVerification(false)}>Close</button>
       </div>}
       {find !== null && <input autoFocus className={s.search} value={find} onChange={e => setFind(e.target.value)} placeholder="Search in chat" />}
