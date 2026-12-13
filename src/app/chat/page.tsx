@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import NotificationSettings from "@/components/notification-settings";
 import { createClient } from "@/lib/supabase/client";
 import s from "./chat.module.css";
+import { decryptMessage, encryptMessage, ensureIdentity, getPublicIdentity, type EncryptedPayload } from "@/lib/e2ee";
 
 type Person = { authUserId: string; username: string; lastMessage?: string; lastMessageAt?: string };
-type Msg = { id: string; senderId: string; text: string; createdAt: string; read: boolean; edited: boolean; deleted: boolean; replyText: string; reactions: string[] };
+type Msg = { id: string; senderId: string; text: string; encrypted?: EncryptedPayload | null; replyTo?: string; createdAt: string; read: boolean; edited: boolean; deleted: boolean; replyText: string; reactions: string[] };
 type Status = { unread: Record<string, number>; online: boolean; lastSeen: string | null; typing: boolean };
 
 async function api(url: string, method = "GET", body?: object) {
@@ -37,7 +38,7 @@ export default function Chat() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"chats" | "profile">("chats");
   const [onlyUnread, setOnlyUnread] = useState(false);
-  const [my, setMy] = useState<{ username: string; email: string; role: string } | null>(null);
+  const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string } | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const typedAt = useRef(0);
   const show = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -46,7 +47,21 @@ export default function Chat() {
     setStatus(await api("/api/presence" + (peer ? "?with=" + peer.authUserId : "")));
     if (!peer) return setRecent((await api("/api/conversations")).conversations);
     const d = await api("/api/chat?with=" + peer.authUserId);
-    setMe(d.me); setMessages(d.messages);
+    setMe(d.me);
+    await ensureIdentity(d.me);
+    const decoded = await Promise.all((d.messages as Msg[]).map(async (message) => {
+      if (!message.encrypted || message.deleted) return message;
+      try {
+        const otherId = message.senderId === d.me ? peer.authUserId : message.senderId;
+        return { ...message, text: await decryptMessage(message.encrypted, d.me, message.senderId, otherId) };
+      } catch {
+        return { ...message, text: "🔒 Unable to decrypt on this device" };
+      }
+    }));
+    setMessages(decoded.map(message => ({
+      ...message,
+      replyText: message.replyTo ? (decoded.find(item => item.id === message.replyTo)?.text || "") : message.replyText,
+    })));
   }, [peer]);
 
   useEffect(() => {
@@ -55,7 +70,7 @@ export default function Chat() {
     return () => window.clearInterval(timer);
   }, [load]);
   useEffect(() => { end.current?.scrollIntoView(); }, [messages.length]);
-  useEffect(() => { api("/api/profile").then(d => setMy(d.profile)).catch(show); }, []);
+  useEffect(() => { api("/api/profile").then(async d => { setMy(d.profile); if (d.profile?.authUserId) { setMe(d.profile.authUserId); await ensureIdentity(d.profile.authUserId); } }).catch(show); }, []);
 
   function search(value: string) {
     setQuery(value);
@@ -65,9 +80,14 @@ export default function Chat() {
 
   async function open(p: Person | null) {
     setPeer(p); setMessages([]); setQuery(""); setFound([]); setDraft(""); setFind(null); setPicked(null); setReply(null); setEditing(""); setSmiles(false); setError("");
-    if (p && forward) {
-      try { await api("/api/chat", "POST", { to: p.authUserId, text: forward }); setForward(""); } catch (e) { show(e); }
-    }
+    if (p && forward) { setDraft(forward); setForward(""); }
+  }
+
+  async function sendEncrypted(to: string, text: string, replyTo?: string) {
+    const sender = await ensureIdentity(me);
+    const recipient = await getPublicIdentity(to);
+    const encrypted = await encryptMessage(text, me, to, sender, recipient);
+    await api("/api/chat", "POST", { to, encrypted, replyTo });
   }
 
   async function act(body: object) {
@@ -88,8 +108,12 @@ export default function Chat() {
     if (!peer || !text) return;
     setDraft(""); setSmiles(false);
     try {
-      if (editing) await api("/api/chat", "PATCH", { id: editing, action: "edit", text });
-      else await api("/api/chat", "POST", { to: peer.authUserId, text, replyTo: reply?.id });
+      if (editing) {
+        const sender = await ensureIdentity(me);
+        const recipient = await getPublicIdentity(peer.authUserId);
+        const encrypted = await encryptMessage(text, me, peer.authUserId, sender, recipient);
+        await api("/api/chat", "PATCH", { id: editing, action: "edit", encrypted });
+      } else await sendEncrypted(peer.authUserId, text, reply?.id);
       setReply(null); setEditing(""); setError(""); await load();
     } catch (e) { setDraft(text); show(e); }
   }
