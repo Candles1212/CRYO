@@ -59,7 +59,7 @@ async function fingerprint(publicKey: JsonWebKey): Promise<string> {
   return base64Url(new Uint8Array(digest));
 }
 async function serverIdentity(userId?: string): Promise<PublicIdentity | null> {
-  const url = userId ? \`/api/keys?with=\${encodeURIComponent(userId)}\` : "/api/keys";
+  const url = userId ? `/api/keys?with=${encodeURIComponent(userId)}` : "/api/keys";
   const response = await fetch(url, { cache: "no-store" });
   if (response.status === 404) return null;
   const data = await response.json();
@@ -104,7 +104,7 @@ async function makeEnvelope(contentKey: Uint8Array, recipient: PublicIdentity, s
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const material = await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
   const wrappingKey = await crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt, info: encoder.encode(\`CRYO-E2EE-v1|CEK|\${senderId}|\${recipient.userId}|\${recipient.keyId}\`) },
+    { name: "HKDF", hash: "SHA-256", salt, info: encoder.encode(`CRYO-E2EE-v1|CEK|${senderId}|${recipient.userId}|${recipient.keyId}`) },
     material, { name: "AES-GCM", length: 256 }, false, ["encrypt"],
   );
   const nonce = crypto.getRandomValues(new Uint8Array(12));
@@ -152,7 +152,7 @@ export async function decryptMessage(
   const salt = fromBase64Url(envelope.salt);
   const material = await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
   const wrappingKey = await crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt, info: encoder.encode(\`CRYO-E2EE-v1|CEK|\${senderId}|\${viewerId}|\${local.keyId}\`) },
+    { name: "HKDF", hash: "SHA-256", salt, info: encoder.encode(`CRYO-E2EE-v1|CEK|${senderId}|${viewerId}|${local.keyId}`) },
     material, { name: "AES-GCM", length: 256 }, false, ["decrypt"],
   );
   const rawContentKey = await crypto.subtle.decrypt(
