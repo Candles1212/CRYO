@@ -43,6 +43,7 @@ async function saveIdentity(identity: StoredIdentity): Promise<void> {
     tx.onabort = () => reject(tx.error || new Error("Secure key storage was interrupted."));
   }).finally(() => db.close());
 }
+function bufferSource(bytes: Uint8Array): ArrayBuffer { return Uint8Array.from(bytes).buffer; }
 function base64Url(bytes: Uint8Array): string {
   let binary = "";
   bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
@@ -55,7 +56,7 @@ function fromBase64Url(value: string): Uint8Array {
 }
 export async function getKeyFingerprint(publicKey: JsonWebKey): Promise<string> {
   const canonical = JSON.stringify({ crv: publicKey.crv, kty: publicKey.kty, x: publicKey.x, y: publicKey.y });
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(canonical));
+  const digest = await crypto.subtle.digest("SHA-256", bufferSource(encoder.encode(canonical)));
   return base64Url(new Uint8Array(digest));
 }
 async function serverIdentity(userId?: string): Promise<PublicIdentity | null> {
@@ -104,11 +105,11 @@ async function makeEnvelope(contentKey: Uint8Array, recipient: PublicIdentity, s
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const material = await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
   const wrappingKey = await crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt, info: encoder.encode(`CRYO-E2EE-v1|CEK|${senderId}|${recipient.userId}|${recipient.keyId}`) },
+    { name: "HKDF", hash: "SHA-256", salt: bufferSource(salt), info: bufferSource(encoder.encode(`CRYO-E2EE-v1|CEK|${senderId}|${recipient.userId}|${recipient.keyId}`)) },
     material, { name: "AES-GCM", length: 256 }, false, ["encrypt"],
   );
   const nonce = crypto.getRandomValues(new Uint8Array(12));
-  const wrapped = await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, wrappingKey, contentKey);
+  const wrapped = await crypto.subtle.encrypt({ name: "AES-GCM", iv: bufferSource(nonce) }, wrappingKey, bufferSource(contentKey));
   return {
     ephemeralPublicKey: await crypto.subtle.exportKey("jwk", ephemeral.publicKey),
     salt: base64Url(salt), nonce: base64Url(nonce),
@@ -125,8 +126,8 @@ export async function encryptMessage(
   const contentKey = await crypto.subtle.importKey("raw", rawContentKey, { name: "AES-GCM" }, false, ["encrypt"]);
   const nonce = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv: nonce, additionalData: messageContext(messageId, senderId, recipientId) },
-    contentKey, encoder.encode(plaintext),
+    { name: "AES-GCM", iv: bufferSource(nonce), additionalData: bufferSource(messageContext(messageId, senderId, recipientId)) },
+    contentKey, bufferSource(encoder.encode(plaintext)),
   );
   const [senderEnvelope, recipientEnvelope] = await Promise.all([
     makeEnvelope(rawContentKey, sender, senderId), makeEnvelope(rawContentKey, recipient, senderId),
@@ -152,16 +153,16 @@ export async function decryptMessage(
   const salt = fromBase64Url(envelope.salt);
   const material = await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
   const wrappingKey = await crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt, info: encoder.encode(`CRYO-E2EE-v1|CEK|${senderId}|${viewerId}|${local.keyId}`) },
+    { name: "HKDF", hash: "SHA-256", salt: bufferSource(salt), info: bufferSource(encoder.encode(`CRYO-E2EE-v1|CEK|${senderId}|${viewerId}|${local.keyId}`)) },
     material, { name: "AES-GCM", length: 256 }, false, ["decrypt"],
   );
   const rawContentKey = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: fromBase64Url(envelope.nonce) }, wrappingKey, fromBase64Url(envelope.wrappedKey),
+    { name: "AES-GCM", iv: bufferSource(fromBase64Url(envelope.nonce)) }, wrappingKey, bufferSource(fromBase64Url(envelope.wrappedKey)),
   );
   const contentKey = await crypto.subtle.importKey("raw", rawContentKey, { name: "AES-GCM" }, false, ["decrypt"]);
   const clear = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: fromBase64Url(payload.nonce), additionalData: messageContext(payload.messageId, senderId, recipientId) },
-    contentKey, fromBase64Url(payload.ciphertext),
+    { name: "AES-GCM", iv: bufferSource(fromBase64Url(payload.nonce)), additionalData: bufferSource(messageContext(payload.messageId, senderId, recipientId)) },
+    contentKey, bufferSource(fromBase64Url(payload.ciphertext)),
   );
   return decoder.decode(clear);
 }
