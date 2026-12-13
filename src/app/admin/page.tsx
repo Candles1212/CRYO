@@ -4,14 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, Bell, CheckCircle2, ChevronRight, CircleAlert, Database, Fingerprint,
   LayoutDashboard, LockKeyhole, MessageSquare, RefreshCw, Search, ShieldCheck,
-  Users, XCircle, Trash2,
+  Users, XCircle, Trash2, Sparkles,
 } from "lucide-react";
 
 type Member = { authUserId: string; username: string; email?: string; role?: string; suspended?: boolean; createdAt?: string };
 type Stats = { totalMembers: number; activeMembers: number; suspendedMembers: number; totalMessages: number; encryptionIdentities: number; membersWithoutEncryption: number; pushDevices: number; openReports: number; totalReports: number };
 type ActivityItem = { actor?: string; action?: string; target?: string; details?: string; createdAt?: string };
 type Overview = { stats: Stats; services: { mongodb: string; supabase: string; push: string }; recentActivity: ActivityItem[]; generatedAt: string };
-type Section = "overview" | "members" | "messages" | "security" | "reports" | "notifications" | "system" | "activity";
+type Section = "overview" | "members" | "messages" | "security" | "reports" | "notifications" | "system" | "stitch" | "activity";
+type StitchState = { connected?: boolean; projectAccess?: boolean; toolCount?: number; tools?: string[]; projectCount?: number; projects?: Array<{ id?: string; name?: string }>; message?: string; error?: string; checkedAt?: string };
 type ReportItem = { id: string; reason: string; details: string; status: string; createdAt?: string; reporter: string; reportedUserId: string; reportedUsername: string };
 
 const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
@@ -22,6 +23,7 @@ const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "reports", label: "Reports & moderation", icon: CircleAlert },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "system", label: "System & settings", icon: Database },
+  { id: "stitch", label: "Google Stitch", icon: Sparkles },
   { id: "activity", label: "Admin activity", icon: Activity },
 ];
 
@@ -43,6 +45,8 @@ export default function Admin() {
   const [notice, setNotice] = useState("");
   const [eraseTarget, setEraseTarget] = useState<Member | null>(null);
   const [eraseConfirmation, setEraseConfirmation] = useState("");
+  const [stitchState, setStitchState] = useState<StitchState | null>(null);
+  const [stitchBusy, setStitchBusy] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -116,6 +120,19 @@ export default function Admin() {
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Report update failed."); }
     finally { setBusy(false); }
+  }
+
+  async function checkStitch() {
+    setStitchBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/admin/stitch", { cache: "no-store" });
+      const data = await response.json();
+      setStitchState(data);
+      if (!response.ok) throw new Error(data.error || "Could not connect to Google Stitch.");
+      setNotice(data.projectAccess ? "Google Stitch is connected and project access was verified." : "Stitch MCP responded, but project access needs attention.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Google Stitch connection check failed.");
+    } finally { setStitchBusy(false); }
   }
 
   async function sendAnnouncement(e: React.FormEvent) {
@@ -204,6 +221,7 @@ export default function Admin() {
                 <button className="cryo-quick" onClick={() => setSection("members")}><Users size={17} /> Manage members <ChevronRight size={16} /></button>
                 <button className="cryo-quick" onClick={() => setSection("notifications")}><Bell size={17} /> Send announcement <ChevronRight size={16} /></button>
                 <button className="cryo-quick" onClick={() => setSection("security")}><ShieldCheck size={17} /> Review security <ChevronRight size={16} /></button>
+                <button className="cryo-quick" onClick={() => setSection("stitch")}><Sparkles size={17} /> Open Google Stitch <ChevronRight size={16} /></button>
               </Panel>
             </div>
             <Panel title="Recent admin activity" subtitle="Latest recorded administrative actions">
@@ -262,6 +280,25 @@ export default function Admin() {
             <div className="cryo-section-intro"><h2>System & settings</h2><p>Configuration checks and service availability. Secrets are never displayed in this dashboard.</p></div>
             <Panel title="Connected services" subtitle="Environment configuration and database reachability">{service("MongoDB", overview.services.mongodb)}{service("Supabase Auth", overview.services.supabase)}{service("Web Push / VAPID", overview.services.push)}</Panel>
             <Panel title="Application configuration" subtitle="Current enforced platform behavior"><div className="cryo-setting-row"><div><strong>Authentication provider</strong><small>Supabase Auth with server-verified user session</small></div><span>Supabase</span></div><div className="cryo-setting-row"><div><strong>Application database</strong><small>MongoDB stores profiles, encrypted messages and metadata</small></div><span>MongoDB</span></div><div className="cryo-setting-row"><div><strong>Admin allowlist</strong><small>Only the configured owner email receives admin access</small></div><span>Owner only</span></div><div className="cryo-setting-row"><div><strong>Message encryption</strong><small>Client-side encryption; admin message reading is unavailable</small></div><span>E2EE</span></div><div className="cryo-setting-row"><div><strong>Calls & groups</strong><small>Not included in this one-to-one messaging app</small></div><span>Disabled</span></div></Panel>
+          </div>}
+
+          {section === "stitch" && <div className="cryo-content">
+            <div className="cryo-section-intro"><h2>Google Stitch connection</h2><p>Secure, server-side connection to Google Stitch MCP. Your API key is never sent to the browser or shown here.</p></div>
+            <Panel title="Stitch MCP" subtitle="Read-only connection check and project discovery">
+              <div className="cryo-setting-row"><div><strong>Remote MCP endpoint</strong><small>https://stitch.googleapis.com/mcp</small></div><span>HTTPS</span></div>
+              <div className="cryo-setting-row"><div><strong>Credential storage</strong><small>STITCH_API_KEY · Vercel sensitive environment variable</small></div><span>Server only</span></div>
+              <div className="cryo-setting-row"><div><strong>Connection status</strong><small>{stitchState?.checkedAt ? `Last checked ${date(stitchState.checkedAt)}` : "Not checked yet"}</small></div><span className={stitchState?.connected ? "cryo-status on" : "cryo-status off"}>{stitchState?.connected ? "MCP reached" : "Not verified"}</span></div>
+              <button className="cryo-primary" onClick={checkStitch} disabled={stitchBusy}><Sparkles size={16} /> {stitchBusy ? "Checking Stitch…" : "Test Stitch connection"}</button>
+              {stitchState?.error && <div className="cryo-alert error"><CircleAlert size={16} />{stitchState.error}</div>}
+              {stitchState?.connected && <>
+                <div className="cryo-setting-row"><div><strong>Available tools</strong><small>{stitchState.tools?.slice(0, 12).join(", ") || "No tool names returned"}</small></div><span>{stitchState.toolCount ?? 0} tools</span></div>
+                <div className="cryo-setting-row"><div><strong>Project access</strong><small>{stitchState.message || "No additional details."}</small></div><span className={stitchState.projectAccess ? "cryo-status on" : "cryo-status off"}>{stitchState.projectAccess ? "Verified" : "Needs attention"}</span></div>
+                {Boolean(stitchState.projects?.length) && <div className="cryo-activity-list">{stitchState.projects?.map((project, index) => <div className="cryo-activity-row" key={project.id || index}><span className="cryo-activity-icon"><Sparkles size={16} /></span><div><strong>{project.name || "Untitled Stitch project"}</strong><small>{project.id || "Project ID unavailable"}</small></div></div>)}</div>}
+              </>}
+            </Panel>
+            <Panel title="Connection boundaries" subtitle="What this integration does">
+              <ul className="cryo-notes"><li>Only the configured CRYO owner account can run the connection check.</li><li>The key stays in Vercel and is used only by the server route.</li><li>This first integration discovers available Stitch tools and lists your projects; it does not modify designs.</li><li>ChatGPT custom MCP connections are configured separately and depend on your ChatGPT workspace plan.</li></ul>
+            </Panel>
           </div>}
 
           {section === "activity" && <div className="cryo-content">
