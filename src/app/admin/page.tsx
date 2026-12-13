@@ -1,39 +1,218 @@
 "use client";
-import { useEffect, useState } from "react";
-import Link from "next/link";
 
-type Member = { authUserId: string; username: string; email?: string; suspended?: boolean };
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Activity, Bell, CheckCircle2, ChevronRight, CircleAlert, Database, Fingerprint,
+  LayoutDashboard, LockKeyhole, MessageSquare, RefreshCw, Search, ShieldCheck,
+  Users, Wifi, XCircle,
+} from "lucide-react";
+
+type Member = { authUserId: string; username: string; email?: string; role?: string; suspended?: boolean; createdAt?: string };
+type Stats = { totalMembers: number; activeMembers: number; suspendedMembers: number; totalMessages: number; encryptionIdentities: number; membersWithoutEncryption: number; pushDevices: number };
+type ActivityItem = { actor?: string; action?: string; target?: string; details?: string; createdAt?: string };
+type Overview = { stats: Stats; services: { mongodb: string; supabase: string; push: string }; recentActivity: ActivityItem[]; generatedAt: string };
+type Section = "overview" | "members" | "messages" | "security" | "notifications" | "system" | "activity";
+
+const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "members", label: "Members", icon: Users },
+  { id: "messages", label: "Chat statistics", icon: MessageSquare },
+  { id: "security", label: "Security center", icon: ShieldCheck },
+  { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "system", label: "System & settings", icon: Database },
+  { id: "activity", label: "Admin activity", icon: Activity },
+];
+
+const number = (value?: number) => (value ?? 0).toLocaleString();
+const date = (value?: string) => value ? new Date(value).toLocaleString() : "—";
 
 export default function Admin() {
+  const [section, setSection] = useState<Section>("overview");
   const [members, setMembers] = useState<Member[]>([]);
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "active" | "suspended">("all");
+  const [title, setTitle] = useState("CRYO announcement");
+  const [message, setMessage] = useState("");
+  const [target, setTarget] = useState("all");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
-  async function load() {
-    const r = await fetch("/api/admin/users", { cache: "no-store" });
-    const d = await r.json();
-    if (r.ok) setMembers(d.users || []); else setError(d.error || "Admin access required.");
-  }
-  useEffect(() => { load(); }, []);
+  const load = useCallback(async () => {
+    setError("");
+    const [overviewResponse, membersResponse] = await Promise.all([
+      fetch("/api/admin/overview", { cache: "no-store" }),
+      fetch("/api/admin/users", { cache: "no-store" }),
+    ]);
+    const [overviewData, membersData] = await Promise.all([overviewResponse.json(), membersResponse.json()]);
+    if (!overviewResponse.ok) throw new Error(overviewData.error || "Could not load dashboard.");
+    if (!membersResponse.ok) throw new Error(membersData.error || "Could not load members.");
+    setOverview(overviewData);
+    setMembers(membersData.users || []);
+  }, []);
 
-  async function toggle(m: Member) {
-    const r = await fetch("/api/admin/users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: m.authUserId, suspended: !m.suspended }) });
-    if (!r.ok) setError((await r.json()).error || "Could not update member.");
-    await load();
+  useEffect(() => { load().catch((e) => setError(e instanceof Error ? e.message : "Dashboard loading failed.")); }, [load]);
+
+  const filteredMembers = useMemo(() => members.filter((member) => {
+    const query = search.trim().toLowerCase();
+    const matches = !query || member.username?.toLowerCase().includes(query) || member.email?.toLowerCase().includes(query);
+    const status = filter === "all" || (filter === "suspended" ? member.suspended : !member.suspended);
+    return matches && status;
+  }), [members, search, filter]);
+
+  async function toggleMember(member: Member) {
+    if (member.email?.toLowerCase() === "ahmedcottage@gmail.com") return;
+    const action = member.suspended ? "restore" : "suspend";
+    if (!window.confirm(`${action === "suspend" ? "Suspend" : "Restore"} @${member.username}?`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: member.authUserId, suspended: !member.suspended }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Member update failed.");
+      setNotice(`@${member.username} has been ${action}ed.`);
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Member update failed."); }
+    finally { setBusy(false); }
   }
+
+  async function sendAnnouncement(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/admin/announcements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, message, targetUserId: target === "all" ? "" : target }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Announcement failed.");
+      setNotice(`Announcement saved. ${data.recipientCount} active member(s) targeted. Push service: ${data.pushConfigured ? "configured" : "not configured"}.`);
+      setMessage("");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Announcement failed."); }
+    finally { setBusy(false); }
+  }
+
+  const stats = overview?.stats;
+  const titleFor = nav.find((item) => item.id === section)?.label || "Overview";
+  const service = (name: string, status?: string) => {
+    const ok = status === "connected" || status === "configured";
+    return <div className="cryo-service" key={name}><span className={ok ? "cryo-dot good" : "cryo-dot warn"} /> <span>{name}</span><strong>{status || "checking"}</strong></div>;
+  };
 
   return (
-    <main className="admin-panel" style={{ maxWidth: 640, margin: "0 auto", padding: 14 }}>
-      <p><Link href="/chat">← Back to chats</Link></p>
-      <h2>Member management</h2>
-      {error && <p className="message error">{error}</p>}
-      <div className="member-list">
-        {members.map(m => (
-          <div className="member-row" key={m.authUserId}>
-            <div><strong>@{m.username}</strong><small>{m.email}</small></div>
-            {m.email?.toLowerCase() === "ahmedcottage@gmail.com" ? <span className="role-tag">ADMIN</span> : <button className={m.suspended ? "small-action" : "danger-action"} onClick={() => toggle(m)}>{m.suspended ? "Restore" : "Suspend"}</button>}
-          </div>
-        ))}
-      </div>
+    <main className="cryo-admin">
+      <aside className="cryo-sidebar">
+        <a className="cryo-brand" href="/chat"><img src="/favicon.svg" alt="CRYO" /><span>CRYO <small>CONTROL CENTER</small></span></a>
+        <div className="cryo-nav-label">WORKSPACE</div>
+        {nav.map((item) => {
+          const Icon = item.icon;
+          return <button key={item.id} className={section === item.id ? "cryo-nav active" : "cryo-nav"} onClick={() => { setSection(item.id); setError(""); setNotice(""); }}><Icon size={18} /><span>{item.label}</span><ChevronRight size={15} /></button>;
+        })}
+        <div className="cryo-sidebar-bottom"><span className="cryo-dot good" /> Admin session <small>ahmedcottage@gmail.com</small><a href="/chat">← Back to CRYO chats</a></div>
+      </aside>
+
+      <section className="cryo-admin-main">
+        <header className="cryo-admin-top">
+          <div><span className="cryo-eyebrow">CRYO / ADMIN</span><h1>{titleFor}</h1><p>Manage your messaging platform and monitor service health.</p></div>
+          <div className="cryo-top-right"><span className="cryo-admin-pill"><ShieldCheck size={14} /> ADMIN</span><button className="cryo-refresh" onClick={() => load().catch((e) => setError(e.message))} disabled={busy}><RefreshCw size={16} /> Refresh</button></div>
+        </header>
+
+        {error && <div className="cryo-alert error"><CircleAlert size={17} />{error}<button onClick={() => setError("")}><XCircle size={16} /></button></div>}
+        {notice && <div className="cryo-alert success"><CheckCircle2 size={17} />{notice}<button onClick={() => setNotice("")}><XCircle size={16} /></button></div>}
+
+        {!overview ? <div className="cryo-loading"><RefreshCw size={20} /> Loading secure admin data…</div> : <>
+          {section === "overview" && <div className="cryo-content">
+            <div className="cryo-welcome"><div><span className="cryo-eyebrow">SYSTEM SNAPSHOT</span><h2>Welcome to CRYO Control Center</h2><p>Live counts from your MongoDB database. Private message contents are never shown here.</p></div><div className="cryo-welcome-mark"><LockKeyhole size={30} /></div></div>
+            <div className="cryo-stat-grid">
+              <Stat icon={<Users />} label="Total members" value={number(stats?.totalMembers)} detail={`${number(stats?.activeMembers)} active`} />
+              <Stat icon={<ShieldCheck />} label="Suspended members" value={number(stats?.suspendedMembers)} detail="Account moderation" />
+              <Stat icon={<MessageSquare />} label="Stored messages" value={number(stats?.totalMessages)} detail="Encrypted payload records" />
+              <Stat icon={<Fingerprint />} label="Encryption identities" value={number(stats?.encryptionIdentities)} detail={`${number(stats?.membersWithoutEncryption)} not enrolled`} />
+            </div>
+            <div className="cryo-two-col">
+              <Panel title="Service health" subtitle="Current server-side configuration">
+                {service("MongoDB", overview.services.mongodb)}
+                {service("Supabase Auth", overview.services.supabase)}
+                {service("Push notifications", overview.services.push)}
+              </Panel>
+              <Panel title="Quick actions" subtitle="Common administration tasks">
+                <button className="cryo-quick" onClick={() => setSection("members")}><Users size={17} /> Manage members <ChevronRight size={16} /></button>
+                <button className="cryo-quick" onClick={() => setSection("notifications")}><Bell size={17} /> Send announcement <ChevronRight size={16} /></button>
+                <button className="cryo-quick" onClick={() => setSection("security")}><ShieldCheck size={17} /> Review security <ChevronRight size={16} /></button>
+              </Panel>
+            </div>
+            <Panel title="Recent admin activity" subtitle="Latest recorded administrative actions">
+              <ActivityList items={overview.recentActivity.slice(0, 5)} />
+              <button className="cryo-link-button" onClick={() => setSection("activity")}>View full activity log →</button>
+            </Panel>
+          </div>}
+
+          {section === "members" && <div className="cryo-content">
+            <div className="cryo-section-intro"><h2>Member management</h2><p>Search accounts and suspend or restore member access. The configured owner account is protected.</p></div>
+            <div className="cryo-toolbar"><div className="cryo-search"><Search size={17} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search username or email…" /></div><select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}><option value="all">All members</option><option value="active">Active</option><option value="suspended">Suspended</option></select></div>
+            <div className="cryo-table-wrap"><table className="cryo-table"><thead><tr><th>Member</th><th>Role</th><th>Joined</th><th>Status</th><th>Action</th></tr></thead><tbody>
+              {filteredMembers.map((member) => <tr key={member.authUserId}><td><strong>@{member.username}</strong><small>{member.email || "No email"}</small></td><td>{member.email?.toLowerCase() === "ahmedcottage@gmail.com" ? "Owner admin" : "Member"}</td><td>{date(member.createdAt)}</td><td><span className={member.suspended ? "cryo-status off" : "cryo-status on"}>{member.suspended ? "Suspended" : "Active"}</span></td><td>{member.email?.toLowerCase() === "ahmedcottage@gmail.com" ? <span className="cryo-protected">Protected</span> : <button disabled={busy} className={member.suspended ? "cryo-action restore" : "cryo-action suspend"} onClick={() => toggleMember(member)}>{member.suspended ? "Restore" : "Suspend"}</button>}</td></tr>)}
+              {!filteredMembers.length && <tr><td colSpan={5} className="cryo-empty-cell">No matching members found.</td></tr>}
+            </tbody></table></div>
+            <p className="cryo-footnote">Showing {filteredMembers.length} of {members.length} loaded member records (API limit: 500).</p>
+          </div>}
+
+          {section === "messages" && <div className="cryo-content">
+            <div className="cryo-section-intro"><h2>Chat statistics</h2><p>Operational metrics only. Admins cannot read encrypted message bodies, replies or private conversations.</p></div>
+            <div className="cryo-stat-grid"><Stat icon={<MessageSquare />} label="Message records" value={number(stats?.totalMessages)} detail="All stored message records" /><Stat icon={<Users />} label="Active members" value={number(stats?.activeMembers)} detail="Not suspended" /><Stat icon={<Bell />} label="Push devices" value={number(stats?.pushDevices)} detail="Registered browser subscriptions" /><Stat icon={<Fingerprint />} label="Encryption identities" value={number(stats?.encryptionIdentities)} detail="Public keys only" /></div>
+            <Panel title="Privacy boundary" subtitle="What this dashboard can and cannot access"><div className="cryo-privacy"><ShieldCheck size={23} /><div><strong>End-to-end encryption stays intact</strong><p>Message bodies are stored as encrypted payloads. This dashboard only counts records and never exposes ciphertext, decrypted content, private keys or safety-number trust stored on individual devices.</p></div></div></Panel>
+          </div>}
+
+          {section === "security" && <div className="cryo-content">
+            <div className="cryo-section-intro"><h2>Security center</h2><p>Monitor encryption enrollment and backend authentication/database availability.</p></div>
+            <div className="cryo-stat-grid"><Stat icon={<Fingerprint />} label="Registered identities" value={number(stats?.encryptionIdentities)} detail="Public-key records" /><Stat icon={<CircleAlert />} label="Not enrolled" value={number(stats?.membersWithoutEncryption)} detail="Active accounts without a key" /><Stat icon={<ShieldCheck />} label="Suspended accounts" value={number(stats?.suspendedMembers)} detail="Blocked at API profile checks" /><Stat icon={<LockKeyhole />} label="Push subscriptions" value={number(stats?.pushDevices)} detail="Device endpoints stored" /></div>
+            <Panel title="Security notes" subtitle="Current system constraints"><ul className="cryo-notes"><li>Public encryption identities are stored server-side; private keys remain on users’ devices.</li><li>Peer fingerprint trust is local to each device and cannot be centrally verified.</li><li>Key recovery, rotation and multi-device synchronization are not yet available.</li><li>Suspended members are blocked by authenticated application APIs.</li></ul></Panel>
+          </div>}
+
+          {section === "notifications" && <div className="cryo-content">
+            <div className="cryo-section-intro"><h2>Notifications & announcements</h2><p>Send a short announcement to all active members or one selected member.</p></div>
+            <div className="cryo-two-col">
+              <Panel title="Compose announcement" subtitle="Maximum 60-character title and 180-character message">
+                <form className="cryo-form" onSubmit={sendAnnouncement}>
+                  <label>Title<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} required /></label><span className="cryo-counter">{title.length}/60</span>
+                  <label>Message<textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={180} rows={4} required placeholder="Write an update for CRYO members…" /></label><span className="cryo-counter">{message.length}/180</span>
+                  <label>Recipient<select value={target} onChange={(e) => setTarget(e.target.value)}><option value="all">All active members</option>{members.filter((m) => !m.suspended && m.email?.toLowerCase() !== "ahmedcottage@gmail.com").map((m) => <option key={m.authUserId} value={m.authUserId}>@{m.username}</option>)}</select></label>
+                  <button className="cryo-primary" disabled={busy || !title.trim() || !message.trim()}><Bell size={16} /> {busy ? "Sending…" : "Send announcement"}</button>
+                </form>
+              </Panel>
+              <Panel title="Delivery information" subtitle="How announcements work"><div className="cryo-delivery"><Bell size={24} /><strong>Push notification delivery</strong><p>Announcements are saved in the database and push delivery is attempted for registered devices. Delivery depends on browser permission and push service configuration.</p><span className={overview.services.push === "configured" ? "cryo-status on" : "cryo-status off"}>{overview.services.push === "configured" ? "Push configured" : "Push not configured"}</span></div></Panel>
+            </div>
+          </div>}
+
+          {section === "system" && <div className="cryo-content">
+            <div className="cryo-section-intro"><h2>System & settings</h2><p>Configuration checks and service availability. Secrets are never displayed in this dashboard.</p></div>
+            <Panel title="Connected services" subtitle="Environment configuration and database reachability">{service("MongoDB", overview.services.mongodb)}{service("Supabase Auth", overview.services.supabase)}{service("Web Push / VAPID", overview.services.push)}</Panel>
+            <Panel title="Application configuration" subtitle="Current enforced platform behavior"><div className="cryo-setting-row"><div><strong>Authentication provider</strong><small>Supabase Auth with server-verified user session</small></div><span>Supabase</span></div><div className="cryo-setting-row"><div><strong>Application database</strong><small>MongoDB stores profiles, encrypted messages and metadata</small></div><span>MongoDB</span></div><div className="cryo-setting-row"><div><strong>Admin allowlist</strong><small>Only the configured owner email receives admin access</small></div><span>Owner only</span></div><div className="cryo-setting-row"><div><strong>Message encryption</strong><small>Client-side encryption; admin message reading is unavailable</small></div><span>E2EE</span></div><div className="cryo-setting-row"><div><strong>Calls & groups</strong><small>Not included in this one-to-one messaging app</small></div><span>Disabled</span></div></Panel>
+          </div>}
+
+          {section === "activity" && <div className="cryo-content">
+            <div className="cryo-section-intro"><h2>Admin activity log</h2><p>Recorded member moderation and announcement actions.</p></div>
+            <Panel title="Audit trail" subtitle="Newest actions first"><ActivityList items={overview.recentActivity} /></Panel>
+          </div>}
+        </>}
+        <footer className="cryo-admin-footer"><span>CRYO Control Center</span><span>Last refreshed: {date(overview?.generatedAt)}</span></footer>
+      </section>
     </main>
   );
+}
+
+function Stat({ icon, label, value, detail }: { icon: React.ReactNode; label: string; value: string; detail: string }) {
+  return <article className="cryo-stat"><div className="cryo-stat-icon">{icon}</div><span>{label}</span><strong>{value}</strong><small>{detail}</small></article>;
+}
+function Panel({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+  return <section className="cryo-panel"><header><div><h3>{title}</h3><p>{subtitle}</p></div></header>{children}</section>;
+}
+function ActivityList({ items }: { items: ActivityItem[] }) {
+  return items.length ? <div className="cryo-activity-list">{items.map((item, index) => <div className="cryo-activity-row" key={index}><span className="cryo-activity-icon"><Activity size={16} /></span><div><strong>{(item.action || "admin.action").replaceAll(".", " ")}</strong><small>{item.actor || "Admin"} · {item.target || "—"}{item.details ? ` · ${item.details}` : ""}</small></div><time>{date(item.createdAt)}</time></div>)}</div> : <div className="cryo-empty-cell">No admin actions recorded yet.</div>;
 }
