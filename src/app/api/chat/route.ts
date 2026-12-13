@@ -21,14 +21,14 @@ function validEncryptedPayload(value: any): boolean {
   if (!value || value.version !== 1 || typeof value.messageId !== "string" ||
       !/^[0-9a-f-]{36}$/i.test(value.messageId) ||
       typeof value.nonce !== "string" || value.nonce.length !== 16 ||
-      typeof value.ciphertext !== "string" || value.ciphertext.length < 23 || value.ciphertext.length > 12000 ||
+      typeof value.ciphertext !== "string" || value.ciphertext.length < 23 || value.ciphertext.length > 24000 ||
       typeof value.senderKeyId !== "string" || value.senderKeyId.length !== 43 ||
       typeof value.recipientKeyId !== "string" || value.recipientKeyId.length !== 43 ||
       !value.envelopes || typeof value.envelopes !== "object") return false;
   return Object.values(value.envelopes).every((entry: any) =>
     entry && typeof entry === "object" &&
     entry.ephemeralPublicKey?.kty === "EC" && entry.ephemeralPublicKey?.crv === "P-256" &&
-    typeof entry.ephemeralPublicKey?.x === "string" && typeof entry.ephemeralPublicKey?.y === "string" &&
+    typeof entry.ephemeralPublicKey?.x === "string" && /^[A-Za-z0-9_-]{43}$/.test(entry.ephemeralPublicKey.x) && typeof entry.ephemeralPublicKey?.y === "string" && /^[A-Za-z0-9_-]{43}$/.test(entry.ephemeralPublicKey.y) &&
     typeof entry.salt === "string" && entry.salt.length === 22 &&
     typeof entry.nonce === "string" && entry.nonce.length === 16 &&
     typeof entry.wrappedKey === "string" && entry.wrappedKey.length >= 60 && entry.wrappedKey.length <= 128 &&
