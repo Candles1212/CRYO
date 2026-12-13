@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, Bell, CheckCircle2, ChevronRight, CircleAlert, Database, Fingerprint,
   LayoutDashboard, LockKeyhole, MessageSquare, RefreshCw, Search, ShieldCheck,
-  Users, XCircle,
+  Users, XCircle, Trash2,
 } from "lucide-react";
 
 type Member = { authUserId: string; username: string; email?: string; role?: string; suspended?: boolean; createdAt?: string };
@@ -41,6 +41,8 @@ export default function Admin() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [eraseTarget, setEraseTarget] = useState<Member | null>(null);
+  const [eraseConfirmation, setEraseConfirmation] = useState("");
 
   const load = useCallback(async () => {
     setError("");
@@ -86,6 +88,23 @@ export default function Admin() {
     finally { setBusy(false); }
   }
 
+  async function eraseMember(member: Member) {
+    if (eraseConfirmation.trim().toLowerCase() !== member.username.toLowerCase()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/admin/members/erase", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: member.authUserId, confirmation: eraseConfirmation.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Member data erasure failed.");
+      setNotice("@" + member.username + " login and all CRYO member data have been erased.");
+      setEraseTarget(null); setEraseConfirmation("");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Member data erasure failed."); }
+    finally { setBusy(false); }
+  }
   async function updateReport(report: ReportItem, status: "reviewed" | "dismissed" | "actioned") {
     if (!window.confirm(`Mark report about @${report.reportedUsername} as ${status}?`)) return;
     setBusy(true); setError(""); setNotice("");
@@ -144,6 +163,26 @@ export default function Admin() {
 
         {error && <div className="cryo-alert error"><CircleAlert size={17} />{error}<button onClick={() => setError("")}><XCircle size={16} /></button></div>}
         {notice && <div className="cryo-alert success"><CheckCircle2 size={17} />{notice}<button onClick={() => setNotice("")}><XCircle size={16} /></button></div>}
+        {eraseTarget && <div className="cryo-modal-backdrop" role="presentation">
+          <section className="cryo-panel cryo-erase-dialog" role="dialog" aria-modal="true" aria-labelledby="erase-title">
+            <header><div><h3 id="erase-title">Permanently erase member data?</h3><p>This cannot be undone.</p></div></header>
+            <p>Target: <strong>@{eraseTarget.username}</strong></p>
+            <ul className="cryo-notes">
+              <li>Delete the member's Supabase login so they can no longer sign in.</li>
+              <li>Erase their CRYO profile, messages, reports, public encryption key and push subscriptions.</li>
+              <li>Remove announcements targeted to or created by this account.</li>
+              <li>Encrypted messages are permanently deleted, not transferred or decrypted.</li>
+            </ul>
+            <label className="cryo-erase-confirm">Type <strong>{eraseTarget.username}</strong> to confirm
+              <input value={eraseConfirmation} onChange={(e) => setEraseConfirmation(e.target.value)} autoComplete="off" />
+            </label>
+            <div className="cryo-report-actions">
+              <button className="cryo-action restore" disabled={busy} onClick={() => { setEraseTarget(null); setEraseConfirmation(""); }}>Cancel</button>
+              <button className="cryo-action suspend" disabled={busy || eraseConfirmation.trim().toLowerCase() !== eraseTarget.username.toLowerCase()} onClick={() => eraseMember(eraseTarget)}><Trash2 size={14} /> {busy ? "Erasing…" : "Permanently erase"}</button>
+            </div>
+            <small>Requires the server-only Supabase service-role setting. If it is missing, no data is deleted.</small>
+          </section>
+        </div>}
 
         {!overview ? <div className="cryo-loading"><RefreshCw size={20} /> Loading secure admin data…</div> : <>
           {section === "overview" && <div className="cryo-content">
@@ -177,7 +216,7 @@ export default function Admin() {
             <div className="cryo-section-intro"><h2>Member management</h2><p>Search accounts and suspend or restore member access. The configured owner account is protected.</p></div>
             <div className="cryo-toolbar"><div className="cryo-search"><Search size={17} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search username or email…" /></div><select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}><option value="all">All members</option><option value="active">Active</option><option value="suspended">Suspended</option></select></div>
             <div className="cryo-table-wrap"><table className="cryo-table"><thead><tr><th>Member</th><th>Role</th><th>Joined</th><th>Status</th><th>Action</th></tr></thead><tbody>
-              {filteredMembers.map((member) => <tr key={member.authUserId}><td><strong>@{member.username}</strong><small>{member.email || "No email"}</small></td><td>{member.email?.toLowerCase() === "ahmedcottage@gmail.com" ? "Owner admin" : "Member"}</td><td>{date(member.createdAt)}</td><td><span className={member.suspended ? "cryo-status off" : "cryo-status on"}>{member.suspended ? "Suspended" : "Active"}</span></td><td>{member.email?.toLowerCase() === "ahmedcottage@gmail.com" ? <span className="cryo-protected">Protected</span> : <button disabled={busy} className={member.suspended ? "cryo-action restore" : "cryo-action suspend"} onClick={() => toggleMember(member)}>{member.suspended ? "Restore" : "Suspend"}</button>}</td></tr>)}
+              {filteredMembers.map((member) => <tr key={member.authUserId}><td><strong>@{member.username}</strong><small>{member.email || "No email"}</small></td><td>{member.email?.toLowerCase() === "ahmedcottage@gmail.com" ? "Owner admin" : "Member"}</td><td>{date(member.createdAt)}</td><td><span className={member.suspended ? "cryo-status off" : "cryo-status on"}>{member.suspended ? "Suspended" : "Active"}</span></td><td>{member.email?.toLowerCase() === "ahmedcottage@gmail.com" ? <span className="cryo-protected">Protected</span> : <div className="cryo-report-actions"><button disabled={busy} className={member.suspended ? "cryo-action restore" : "cryo-action suspend"} onClick={() => toggleMember(member)}>{member.suspended ? "Restore" : "Suspend"}</button><button disabled={busy} className="cryo-action suspend" onClick={() => { setEraseTarget(member); setEraseConfirmation(""); setError(""); setNotice(""); }} title="Permanently erase this member and all CRYO data"><Trash2 size={14} /> Erase data</button></div>}</td></tr>)}
               {!filteredMembers.length && <tr><td colSpan={5} className="cryo-empty-cell">No matching members found.</td></tr>}
             </tbody></table></div>
             <p className="cryo-footnote">Showing {filteredMembers.length} of {members.length} loaded member records (API limit: 500).</p>
