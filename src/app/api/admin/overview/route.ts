@@ -17,12 +17,14 @@ export async function GET() {
     const db = await adminDatabase();
     if (!db) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
 
-    const [totalMembers, suspendedMembers, totalMessages, encryptionIdentities, pushDevices, recentActivity, ping] = await Promise.all([
+    const [totalMembers, suspendedMembers, totalMessages, encryptionIdentities, pushDevices, openReports, totalReports, recentActivity, ping] = await Promise.all([
       db.collection("users").countDocuments({}),
       db.collection("users").countDocuments({ suspended: true }),
       db.collection("messages").countDocuments({}),
       db.collection("e2ee_keys").countDocuments({}),
       db.collection("push_subscriptions").countDocuments({}),
+      db.collection("reports").countDocuments({ status: "open" }),
+      db.collection("reports").countDocuments({}),
       db.collection("admin_activity").find({}, { projection: { _id: 0, actor: 1, action: 1, target: 1, createdAt: 1, details: 1 } }).sort({ createdAt: -1 }).limit(12).toArray(),
       db.command({ ping: 1 }).then(() => true).catch(() => false),
     ]);
@@ -36,6 +38,8 @@ export async function GET() {
         encryptionIdentities,
         membersWithoutEncryption: Math.max(0, totalMembers - suspendedMembers - encryptionIdentities),
         pushDevices,
+        openReports,
+        totalReports,
       },
       services: {
         mongodb: ping ? "connected" : "unavailable",
