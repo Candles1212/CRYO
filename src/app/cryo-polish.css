@@ -1,0 +1,86 @@
+/* CRYO premium messenger system — WhatsApp-inspired, not a clone */
+:root{
+  --cryo-bg:#0b141a;--cryo-lowest:#071016;--cryo-surface:#111d24;--cryo-panel:#17252d;
+  --cryo-raised:#20343d;--cryo-line:rgba(190,211,220,.12);--cryo-text:#e9f1f3;
+  --cryo-muted:#91a5ad;--cryo-blue:#20a884;--cryo-blue-soft:#a8e5d2;--cryo-green:#20a884;
+  color-scheme:dark;scroll-behavior:smooth
+}
+html{scroll-behavior:smooth}
+body{background:var(--cryo-bg);color:var(--cryo-text);font-family:Geist,Inter,system-ui,sans-serif;letter-spacing:-.01em}
+button,a,input,textarea,select{ -webkit-tap-highlight-color:transparent }
+button{transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #45c6a3;outline-offset:3px}
+::selection{background:rgba(32,168,132,.3);color:#fff}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* Authentication, registration, reset */
+.cryo-auth{background:radial-gradient(ellipse at 12% 12%,rgba(32,168,132,.12),transparent 38%),#0b141a}
+.cryo-auth-brand{background:linear-gradient(155deg,#0b171d,#091116 75%);border-color:var(--cryo-line)}
+.cryo-auth-logo img{border-radius:15px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
+.cryo-auth-status{border-color:rgba(32,168,132,.24);background:rgba(32,168,132,.09);color:#8be0c3}
+.cryo-auth-copy h1{letter-spacing:-.055em}
+.cryo-auth-copy>p{color:#9eb0b6}
+.cryo-auth-feature{background:linear-gradient(145deg,#14232a,#101b21);border-color:var(--cryo-line);border-radius:19px;transition:transform .22s ease,border-color .22s ease}
+.cryo-auth-feature:hover{transform:translateY(-3px);border-color:rgba(32,168,132,.32)}
+.cryo-auth-feature-icon{background:rgba(32,168,132,.12);color:#6bd4b3}
+.cryo-auth-card{background:rgba(17,29,36,.94);border-color:var(--cryo-line);border-radius:26px;box-shadow:0 28px 100px rgba(0,0,0,.3);backdrop-filter:blur(18px)}
+.cryo-auth-field input{background:#0c171d;border-color:rgba(190,211,220,.15);border-radius:13px}
+.cryo-auth-field input:focus{border-color:#39b995;box-shadow:0 0 0 4px rgba(32,168,132,.12)}
+.cryo-auth-tabs{background:#0b151b}
+.cryo-auth-tabs button.active,.cryo-auth-submit{background:linear-gradient(110deg,#168c70,#20a884);box-shadow:0 8px 22px rgba(32,168,132,.18)}
+.cryo-auth-submit{border-radius:13px}
+.cryo-auth-link{color:#72d8b9}
+.cryo-auth-security{color:#8ca1a8}
+/* Older reset-password route uses the shared auth vocabulary */
+.auth-wrap{background:radial-gradient(ellipse at 15% 10%,rgba(32,168,132,.13),transparent 42%),#0b141a}
+.brand-side{background:#091116}
+.brand-word{letter-spacing:.09em}
+.auth-card{background:#111d24;border-color:var(--cryo-line);border-radius:24px}
+.field input{background:#0b171d;border-color:var(--cryo-line)}
+.field input:focus{border-color:#39b995;box-shadow:0 0 0 3px rgba(32,168,132,.12)}
+.primary{background:linear-gradient(110deg,#168c70,#20a884);border-radius:13px}
+.switch{color:#72d8b9}
+/* Admin — same visual language, preserve all existing controls */
+.cryo-admin{background:radial-gradient(ellipse at 76% -12%,rgba(32,168,132,.1),transparent 40%),#0b141a}
+.cryo-sidebar{background:rgba(8,17,22,.97);border-color:var(--cryo-line);backdrop-filter:blur(18px)}
+.cryo-brand{letter-spacing:.1em}
+.cryo-nav{border-radius:12px;color:#a7b9bd}
+.cryo-nav:hover{background:rgba(255,255,255,.045);color:#eaf4f2}
+.cryo-nav.active{background:linear-gradient(100deg,rgba(32,168,132,.2),rgba(32,168,132,.06));border-color:rgba(32,168,132,.2)}
+.cryo-nav.active>svg:first-child{color:#63d4b0}
+.cryo-admin-pill{border-color:rgba(32,168,132,.25);background:rgba(32,168,132,.08);color:#8ce0c3}
+.cryo-panel,.cryo-stat{background:linear-gradient(145deg,#17252d,#111d24);border-color:var(--cryo-line);border-radius:17px}
+.cryo-stat{transition:transform .2s ease,border-color .2s ease}
+.cryo-stat:hover{transform:translateY(-2px);border-color:rgba(32,168,132,.25)}
+.cryo-stat-icon{background:rgba(32,168,132,.12);color:#6bd4b3}
+.cryo-welcome{background:linear-gradient(115deg,rgba(16,111,87,.22),rgba(17,29,36,.94) 68%);border-color:rgba(32,168,132,.18);border-radius:18px}
+.cryo-welcome-mark{background:rgba(32,168,132,.13);color:#70d7b8}
+.cryo-primary,.cryo-action.primary,.cryo-action.restore{background:linear-gradient(110deg,#168c70,#20a884);border-color:transparent}
+.cryo-refresh,.cryo-link-button,.cryo-action,.cryo-form select{border-color:var(--cryo-line);background:#203039;color:#d9e9e7;border-radius:11px}
+.cryo-refresh:hover,.cryo-action:hover{border-color:rgba(32,168,132,.35);transform:translateY(-1px)}
+.cryo-search,.cryo-form input,.cryo-form textarea,.cryo-form select{background:#0c171d;border-color:var(--cryo-line);color:var(--cryo-text);border-radius:11px}
+.cryo-table-wrap{background:#111d24;border-color:var(--cryo-line);border-radius:15px}
+.cryo-table th{background:#1b2b33;color:#b8cbca}
+.cryo-alert{border-radius:13px}
+.cryo-dot.good{background:#36c99b;box-shadow:0 0 10px rgba(54,201,155,.3)}
+/* Shared interaction polish */
+:where(.cryo-panel,.cryo-stat,.profile-card,.cryo-auth-card){box-shadow:0 12px 34px rgba(0,0,0,.12)}
+:where(input,textarea,select){transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}
+:where(.cryo-nav,.cryo-quick,.cryo-table button){transition:all .18s ease}
+@media(max-width:900px){
+ .cryo-admin{grid-template-columns:1fr}
+ .cryo-sidebar{position:relative;top:auto;height:auto;min-height:0;flex-direction:row;align-items:center;gap:6px;overflow-x:auto;padding:10px 12px;border-right:0;border-bottom:1px solid var(--cryo-line)}
+ .cryo-brand{padding:0 8px 0 2px;white-space:nowrap}
+ .cryo-nav-label,.cryo-sidebar-bottom{display:none}
+ .cryo-nav{flex:0 0 auto;width:auto;white-space:nowrap;padding:10px}
+ .cryo-nav>svg:last-child{display:none}
+ .cryo-admin-main{padding:20px 15px}
+ .cryo-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+ .cryo-admin-top{align-items:flex-start;gap:10px}
+ .cryo-admin-top h1{font-size:23px}
+ .cryo-top-right{flex-direction:column;align-items:flex-end}
+ .cryo-two-col{grid-template-columns:1fr}
+ .cryo-welcome{padding:18px}
+ .cryo-stat{padding:14px}
+}
