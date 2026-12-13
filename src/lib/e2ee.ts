@@ -27,7 +27,7 @@ function openKeyDatabase(): Promise<IDBDatabase> {
 }
 async function readIdentity(userId: string): Promise<StoredIdentity | null> {
   const db = await openKeyDatabase();
-  return new Promise((resolve, reject) => {
+  return new Promise<StoredIdentity | null>((resolve, reject) => {
     const request = db.transaction(STORE, "readonly").objectStore(STORE).get(userId);
     request.onsuccess = () => resolve((request.result as StoredIdentity | undefined) || null);
     request.onerror = () => reject(request.error || new Error("Could not read the local encryption key."));
@@ -35,7 +35,7 @@ async function readIdentity(userId: string): Promise<StoredIdentity | null> {
 }
 async function saveIdentity(identity: StoredIdentity): Promise<void> {
   const db = await openKeyDatabase();
-  return new Promise((resolve, reject) => {
+  return new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
     tx.objectStore(STORE).put(identity);
     tx.oncomplete = () => resolve();
