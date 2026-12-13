@@ -11,13 +11,15 @@ type Member = { authUserId: string; username: string; email?: string; role?: str
 type Stats = { totalMembers: number; activeMembers: number; suspendedMembers: number; totalMessages: number; encryptionIdentities: number; membersWithoutEncryption: number; pushDevices: number };
 type ActivityItem = { actor?: string; action?: string; target?: string; details?: string; createdAt?: string };
 type Overview = { stats: Stats; services: { mongodb: string; supabase: string; push: string }; recentActivity: ActivityItem[]; generatedAt: string };
-type Section = "overview" | "members" | "messages" | "security" | "notifications" | "system" | "activity";
+type Section = "overview" | "members" | "messages" | "security" | "reports" | "notifications" | "system" | "activity";
+type ReportItem = { id: string; reason: string; details: string; status: string; createdAt?: string; reporter: string; reportedUserId: string; reportedUsername: string };
 
 const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "members", label: "Members", icon: Users },
   { id: "messages", label: "Chat statistics", icon: MessageSquare },
   { id: "security", label: "Security center", icon: ShieldCheck },
+  { id: "reports", label: "Reports & moderation", icon: CircleAlert },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "system", label: "System & settings", icon: Database },
   { id: "activity", label: "Admin activity", icon: Activity },
@@ -30,6 +32,7 @@ export default function Admin() {
   const [section, setSection] = useState<Section>("overview");
   const [members, setMembers] = useState<Member[]>([]);
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [reports, setReports] = useState<ReportItem[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "active" | "suspended">("all");
   const [title, setTitle] = useState("CRYO announcement");
@@ -41,15 +44,18 @@ export default function Admin() {
 
   const load = useCallback(async () => {
     setError("");
-    const [overviewResponse, membersResponse] = await Promise.all([
+    const [overviewResponse, membersResponse, reportsResponse] = await Promise.all([
       fetch("/api/admin/overview", { cache: "no-store" }),
       fetch("/api/admin/users", { cache: "no-store" }),
+      fetch("/api/admin/reports", { cache: "no-store" }),
     ]);
-    const [overviewData, membersData] = await Promise.all([overviewResponse.json(), membersResponse.json()]);
+    const [overviewData, membersData, reportsData] = await Promise.all([overviewResponse.json(), membersResponse.json(), reportsResponse.json()]);
     if (!overviewResponse.ok) throw new Error(overviewData.error || "Could not load dashboard.");
     if (!membersResponse.ok) throw new Error(membersData.error || "Could not load members.");
+    if (!reportsResponse.ok) throw new Error(reportsData.error || "Could not load reports.");
     setOverview(overviewData);
     setMembers(membersData.users || []);
+    setReports(reportsData.reports || []);
   }, []);
 
   useEffect(() => { load().catch((e) => setError(e instanceof Error ? e.message : "Dashboard loading failed.")); }, [load]);
@@ -77,6 +83,19 @@ export default function Admin() {
       setNotice(`@${member.username} has been ${action}ed.`);
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Member update failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function updateReport(report: ReportItem, status: "reviewed" | "dismissed" | "actioned") {
+    if (!window.confirm(`Mark report about @${report.reportedUsername} as ${status}?`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/admin/reports", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: report.id, status }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Report update failed.");
+      setNotice(`Report marked ${status}.`);
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Report update failed."); }
     finally { setBusy(false); }
   }
 
@@ -134,6 +153,7 @@ export default function Admin() {
               <Stat icon={<ShieldCheck />} label="Suspended members" value={number(stats?.suspendedMembers)} detail="Account moderation" />
               <Stat icon={<MessageSquare />} label="Stored messages" value={number(stats?.totalMessages)} detail="Encrypted payload records" />
               <Stat icon={<Fingerprint />} label="Encryption identities" value={number(stats?.encryptionIdentities)} detail={`${number(stats?.membersWithoutEncryption)} not enrolled`} />
+              <Stat icon={<CircleAlert />} label="Open reports" value={number(stats?.openReports)} detail={`${number(stats?.totalReports)} total reports`} />
             </div>
             <div className="cryo-two-col">
               <Panel title="Service health" subtitle="Current server-side configuration">
@@ -173,6 +193,15 @@ export default function Admin() {
             <div className="cryo-section-intro"><h2>Security center</h2><p>Monitor encryption enrollment and backend authentication/database availability.</p></div>
             <div className="cryo-stat-grid"><Stat icon={<Fingerprint />} label="Registered identities" value={number(stats?.encryptionIdentities)} detail="Public-key records" /><Stat icon={<CircleAlert />} label="Not enrolled" value={number(stats?.membersWithoutEncryption)} detail="Active accounts without a key" /><Stat icon={<ShieldCheck />} label="Suspended accounts" value={number(stats?.suspendedMembers)} detail="Blocked at API profile checks" /><Stat icon={<LockKeyhole />} label="Push subscriptions" value={number(stats?.pushDevices)} detail="Device endpoints stored" /></div>
             <Panel title="Security notes" subtitle="Current system constraints"><ul className="cryo-notes"><li>Public encryption identities are stored server-side; private keys remain on users’ devices.</li><li>Peer fingerprint trust is local to each device and cannot be centrally verified.</li><li>Key recovery, rotation and multi-device synchronization are not yet available.</li><li>Suspended members are blocked by authenticated application APIs.</li></ul></Panel>
+          </div>}
+
+          {section === "reports" && <div className="cryo-content">
+            <div className="cryo-section-intro"><h2>Reports & moderation</h2><p>Review member-submitted reports. Status changes are recorded in the admin audit log.</p></div>
+            <div className="cryo-table-wrap"><table className="cryo-table"><thead><tr><th>Reported member</th><th>Reporter</th><th>Reason</th><th>Details</th><th>Submitted</th><th>Status / action</th></tr></thead><tbody>
+              {reports.map((report) => <tr key={report.id}><td><strong>@{report.reportedUsername}</strong></td><td>@{report.reporter}</td><td>{report.reason.replaceAll("_", " ")}</td><td>{report.details || "—"}</td><td>{date(report.createdAt)}</td><td><div className="cryo-report-actions"><span className={report.status === "open" ? "cryo-status off" : "cryo-status on"}>{report.status}</span>{report.status === "open" && <><button className="cryo-action restore" disabled={busy} onClick={() => updateReport(report, "reviewed")}>Reviewed</button><button className="cryo-action" disabled={busy} onClick={() => updateReport(report, "dismissed")}>Dismiss</button><button className="cryo-action suspend" disabled={busy} onClick={() => updateReport(report, "actioned")}>Actioned</button></>}</div></td></tr>)}
+              {!reports.length && <tr><td colSpan={6} className="cryo-empty-cell">No member reports have been submitted.</td></tr>}
+            </tbody></table></div>
+            <p className="cryo-footnote">Latest 100 reports. Use Member Management to suspend or restore an account after review.</p>
           </div>}
 
           {section === "notifications" && <div className="cryo-content">
