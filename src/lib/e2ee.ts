@@ -53,7 +53,7 @@ function fromBase64Url(value: string): Uint8Array {
   const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
-async function fingerprint(publicKey: JsonWebKey): Promise<string> {
+export async function getKeyFingerprint(publicKey: JsonWebKey): Promise<string> {
   const canonical = JSON.stringify({ crv: publicKey.crv, kty: publicKey.kty, x: publicKey.x, y: publicKey.y });
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(canonical));
   return base64Url(new Uint8Array(digest));
@@ -78,7 +78,7 @@ export async function ensureIdentity(userId: string): Promise<PublicIdentity> {
   const identity = local || await (async () => {
     const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]) as CryptoKeyPair;
     const publicKey = await crypto.subtle.exportKey("jwk", pair.publicKey);
-    return { userId, keyId: await fingerprint(publicKey), publicKey, privateKey: pair.privateKey };
+    return { userId, keyId: await getKeyFingerprint(publicKey), publicKey, privateKey: pair.privateKey };
   })();
   if (!local) await saveIdentity(identity);
   const response = await fetch("/api/keys", {
