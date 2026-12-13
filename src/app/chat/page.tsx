@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import NotificationSettings from "@/components/notification-settings";
 import { createClient } from "@/lib/supabase/client";
 import s from "./chat.module.css";
-import { decryptMessage, encryptMessage, ensureIdentity, getKeyFingerprint, getPublicIdentity, type EncryptedPayload } from "@/lib/e2ee";
+import { decryptMessage, encryptMessage, ensureIdentity, getKeyFingerprint, getPublicIdentity, runEncryptionSelfTest, type EncryptedPayload } from "@/lib/e2ee";
 
 type Person = { authUserId: string; username: string; lastMessage?: string; lastMessageAt?: string };
 type Msg = { id: string; senderId: string; text: string; encrypted?: EncryptedPayload | null; replyTo?: string; createdAt: string; read: boolean; edited: boolean; deleted: boolean; replyText: string; reactions: string[] };
@@ -37,6 +37,7 @@ export default function Chat() {
   const [smiles, setSmiles] = useState(false);
   const [error, setError] = useState("");
   const [showVerification, setShowVerification] = useState(false);
+  const [cryptoTest, setCryptoTest] = useState("");
   const [verificationCodes, setVerificationCodes] = useState<{ mine: string; peer: string } | null>(null);
   const [tab, setTab] = useState<"chats" | "profile">("chats");
   const [onlyUnread, setOnlyUnread] = useState(false);
@@ -140,6 +141,8 @@ export default function Chat() {
           <div className={s.profile}>
             {my && <>{avatar(my)}<strong>@{my.username}</strong><small>{my.email}</small></>}
             <NotificationSettings />
+            <button className="small-action" onClick={async () => { setCryptoTest("Testing…"); try { await runEncryptionSelfTest(); setCryptoTest("Encryption test passed on this device."); } catch (e) { setCryptoTest(e instanceof Error ? e.message : "Encryption test failed."); } }}>Run encryption test</button>
+            {cryptoTest && <small>{cryptoTest}</small>}
             {my?.role === "admin" && <button className="small-action" onClick={() => { window.location.href = "/admin"; }}>Admin control</button>}
             <button className="danger-action" onClick={signOut}>Sign out</button>
           </div>
