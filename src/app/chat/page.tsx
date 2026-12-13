@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import NotificationSettings from "@/components/notification-settings";
 import { createClient } from "@/lib/supabase/client";
 import s from "./chat.module.css";
-import { decryptMessage, encryptMessage, ensureIdentity, getKeyFingerprint, getPublicIdentity, runEncryptionSelfTest, type EncryptedPayload } from "@/lib/e2ee";
+import { decryptMessage, encryptMessage, ensureIdentity, getKeyFingerprint, getPublicIdentity, getPublicIdentityIfRegistered, runEncryptionSelfTest, type EncryptedPayload } from "@/lib/e2ee";
 
 type Person = { authUserId: string; username: string; lastMessage?: string; lastMessageAt?: string };
 type Msg = { id: string; senderId: string; text: string; encrypted?: EncryptedPayload | null; replyTo?: string; createdAt: string; read: boolean; edited: boolean; deleted: boolean; replyText: string; reactions: string[] };
@@ -52,9 +52,13 @@ export default function Chat() {
     const d = await api("/api/chat?with=" + peer.authUserId);
     setMe(d.me);
     const ownIdentity = await ensureIdentity(d.me);
-    const peerIdentity = await getPublicIdentity(peer.authUserId);
-    const [mineFingerprint, peerFingerprint] = await Promise.all([getKeyFingerprint(ownIdentity.publicKey), getKeyFingerprint(peerIdentity.publicKey)]);
-    setVerificationCodes({ mine: mineFingerprint.match(/.{1,4}/g)?.join(" ") || mineFingerprint, peer: peerFingerprint.match(/.{1,4}/g)?.join(" ") || peerFingerprint });
+    const peerIdentity = await getPublicIdentityIfRegistered(peer.authUserId);
+    if (peerIdentity) {
+      const [mineFingerprint, peerFingerprint] = await Promise.all([getKeyFingerprint(ownIdentity.publicKey), getKeyFingerprint(peerIdentity.publicKey)]);
+      setVerificationCodes({ mine: mineFingerprint.match(/.{1,4}/g)?.join(" ") || mineFingerprint, peer: peerFingerprint.match(/.{1,4}/g)?.join(" ") || peerFingerprint });
+    } else {
+      setVerificationCodes(null);
+    }
     const decoded = await Promise.all((d.messages as Msg[]).map(async (message) => {
       if (!message.encrypted || message.deleted) return message;
       try {
