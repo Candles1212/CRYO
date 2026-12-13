@@ -17,7 +17,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <a href="/chat" style={{ position: "fixed", right: 14, bottom: 14, padding: "10px 16px", borderRadius: 24, background: "#168bff", color: "#fff", textDecoration: "none", zIndex: 5 }}>💬 New chat</a>
+      </body>
     </html>
   );
 }
