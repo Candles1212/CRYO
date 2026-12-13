@@ -21,7 +21,7 @@ function validEncryptedPayload(value: any): boolean {
   if (!value || value.version !== 1 || typeof value.messageId !== "string" ||
       !/^[0-9a-f-]{36}$/i.test(value.messageId) ||
       typeof value.nonce !== "string" || value.nonce.length !== 16 ||
-      typeof value.ciphertext !== "string" || value.ciphertext.length < 24 || value.ciphertext.length > 12000 ||
+      typeof value.ciphertext !== "string" || value.ciphertext.length < 23 || value.ciphertext.length > 12000 ||
       typeof value.senderKeyId !== "string" || value.senderKeyId.length !== 43 ||
       typeof value.recipientKeyId !== "string" || value.recipientKeyId.length !== 43 ||
       !value.envelopes || typeof value.envelopes !== "object") return false;
