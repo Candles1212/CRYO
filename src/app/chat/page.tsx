@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import NotificationSettings from "@/components/notification-settings";
 import { createClient } from "@/lib/supabase/client";
 import s from "./chat.module.css";
+import { decryptMessage, encryptMessage, ensureIdentity, getKeyFingerprint, getPublicIdentity, runEncryptionSelfTest, type EncryptedPayload } from "@/lib/e2ee";
 
 type Person = { authUserId: string; username: string; lastMessage?: string; lastMessageAt?: string };
-type Msg = { id: string; senderId: string; text: string; createdAt: string; read: boolean; edited: boolean; deleted: boolean; replyText: string; reactions: string[] };
+type Msg = { id: string; senderId: string; text: string; encrypted?: EncryptedPayload | null; replyTo?: string; createdAt: string; read: boolean; edited: boolean; deleted: boolean; replyText: string; reactions: string[] };
 type Status = { unread: Record<string, number>; online: boolean; lastSeen: string | null; typing: boolean };
 
 async function api(url: string, method = "GET", body?: object) {
@@ -35,9 +36,12 @@ export default function Chat() {
   const [forward, setForward] = useState("");
   const [smiles, setSmiles] = useState(false);
   const [error, setError] = useState("");
+  const [showVerification, setShowVerification] = useState(false);
+  const [cryptoTest, setCryptoTest] = useState("");
+  const [verificationCodes, setVerificationCodes] = useState<{ mine: string; peer: string } | null>(null);
   const [tab, setTab] = useState<"chats" | "profile">("chats");
   const [onlyUnread, setOnlyUnread] = useState(false);
-  const [my, setMy] = useState<{ username: string; email: string; role: string } | null>(null);
+  const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string } | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const typedAt = useRef(0);
   const show = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -46,7 +50,24 @@ export default function Chat() {
     setStatus(await api("/api/presence" + (peer ? "?with=" + peer.authUserId : "")));
     if (!peer) return setRecent((await api("/api/conversations")).conversations);
     const d = await api("/api/chat?with=" + peer.authUserId);
-    setMe(d.me); setMessages(d.messages);
+    setMe(d.me);
+    const ownIdentity = await ensureIdentity(d.me);
+    const peerIdentity = await getPublicIdentity(peer.authUserId);
+    const [mineFingerprint, peerFingerprint] = await Promise.all([getKeyFingerprint(ownIdentity.publicKey), getKeyFingerprint(peerIdentity.publicKey)]);
+    setVerificationCodes({ mine: mineFingerprint.match(/.{1,4}/g)?.join(" ") || mineFingerprint, peer: peerFingerprint.match(/.{1,4}/g)?.join(" ") || peerFingerprint });
+    const decoded = await Promise.all((d.messages as Msg[]).map(async (message) => {
+      if (!message.encrypted || message.deleted) return message;
+      try {
+        const otherId = message.senderId === d.me ? peer.authUserId : message.senderId;
+        return { ...message, text: await decryptMessage(message.encrypted, d.me, message.senderId, otherId) };
+      } catch {
+        return { ...message, text: "🔒 Unable to decrypt on this device" };
+      }
+    }));
+    setMessages(decoded.map(message => ({
+      ...message,
+      replyText: message.replyTo ? (decoded.find(item => item.id === message.replyTo)?.text || "") : message.replyText,
+    })));
   }, [peer]);
 
   useEffect(() => {
@@ -55,7 +76,7 @@ export default function Chat() {
     return () => window.clearInterval(timer);
   }, [load]);
   useEffect(() => { end.current?.scrollIntoView(); }, [messages.length]);
-  useEffect(() => { api("/api/profile").then(d => setMy(d.profile)).catch(show); }, []);
+  useEffect(() => { api("/api/profile").then(async d => { setMy(d.profile); if (d.profile?.authUserId) { setMe(d.profile.authUserId); await ensureIdentity(d.profile.authUserId); } }).catch(show); }, []);
 
   function search(value: string) {
     setQuery(value);
@@ -65,9 +86,14 @@ export default function Chat() {
 
   async function open(p: Person | null) {
     setPeer(p); setMessages([]); setQuery(""); setFound([]); setDraft(""); setFind(null); setPicked(null); setReply(null); setEditing(""); setSmiles(false); setError("");
-    if (p && forward) {
-      try { await api("/api/chat", "POST", { to: p.authUserId, text: forward }); setForward(""); } catch (e) { show(e); }
-    }
+    if (p && forward) { setDraft(forward); setForward(""); }
+  }
+
+  async function sendEncrypted(to: string, text: string, replyTo?: string) {
+    const sender = await ensureIdentity(me);
+    const recipient = await getPublicIdentity(to);
+    const encrypted = await encryptMessage(text, me, to, sender, recipient);
+    await api("/api/chat", "POST", { to, encrypted, replyTo });
   }
 
   async function act(body: object) {
@@ -88,8 +114,12 @@ export default function Chat() {
     if (!peer || !text) return;
     setDraft(""); setSmiles(false);
     try {
-      if (editing) await api("/api/chat", "PATCH", { id: editing, action: "edit", text });
-      else await api("/api/chat", "POST", { to: peer.authUserId, text, replyTo: reply?.id });
+      if (editing) {
+        const sender = await ensureIdentity(me);
+        const recipient = await getPublicIdentity(peer.authUserId);
+        const encrypted = await encryptMessage(text, me, peer.authUserId, sender, recipient);
+        await api("/api/chat", "PATCH", { id: editing, action: "edit", encrypted });
+      } else await sendEncrypted(peer.authUserId, text, reply?.id);
       setReply(null); setEditing(""); setError(""); await load();
     } catch (e) { setDraft(text); show(e); }
   }
@@ -111,6 +141,8 @@ export default function Chat() {
           <div className={s.profile}>
             {my && <>{avatar(my)}<strong>@{my.username}</strong><small>{my.email}</small></>}
             <NotificationSettings />
+            <button className="small-action" onClick={async () => { setCryptoTest("Testing…"); try { await runEncryptionSelfTest(); setCryptoTest("Encryption test passed on this device."); } catch (e) { setCryptoTest(e instanceof Error ? e.message : "Encryption test failed."); } }}>Run encryption test</button>
+            {cryptoTest && <small>{cryptoTest}</small>}
             {my?.role === "admin" && <button className="small-action" onClick={() => { window.location.href = "/admin"; }}>Admin control</button>}
             <button className="danger-action" onClick={signOut}>Sign out</button>
           </div>
@@ -152,8 +184,16 @@ export default function Chat() {
         <button className={s.icon} onClick={() => open(null)}>←</button>
         {avatar(peer)}
         <span className={s.who}><strong>@{peer.username}</strong><small>{seen}</small></span>
+        <button className={s.icon} onClick={() => setShowVerification(!showVerification)} aria-label="Verify encryption keys">🔐</button>
         <button className={s.icon} onClick={() => setFind(find === null ? "" : null)}>🔍</button>
       </header>
+      {showVerification && <div className={s.tools} style={{ display: "block", overflowWrap: "anywhere" }}>
+        <strong>Encryption safety numbers</strong>
+        <p>Compare these codes with {peer.username} using a separate trusted channel. If they do not match on both devices, do not send sensitive messages.</p>
+        <small>Your code</small><p>{verificationCodes?.mine || "Loading…"}</p>
+        <small>@{peer.username}&apos;s code</small><p>{verificationCodes?.peer || "Loading…"}</p>
+        <button onClick={() => setShowVerification(false)}>Close</button>
+      </div>}
       {find !== null && <input autoFocus className={s.search} value={find} onChange={e => setFind(e.target.value)} placeholder="Search in chat" />}
       <div className={s.feed}>
         {shown.map((m, i) => (
