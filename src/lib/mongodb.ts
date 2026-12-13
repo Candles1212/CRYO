@@ -8,23 +8,30 @@ declare global {
 }
 
 export async function getDatabase(): Promise<Db> {
-  const uri = process.env.MONGODB_URI;
+  const uri = process.env.MONGODB_URI?.trim();
   if (!uri) throw new Error("MONGODB_URI is not configured on the server.");
 
   if (!global.cryoMongoClientPromise) {
     const client = new MongoClient(uri, {
       maxPoolSize: 8,
-      serverSelectionTimeoutMS: 8000,
-      connectTimeoutMS: 8000,
+      minPoolSize: 0,
+      maxConnecting: 2,
+      maxIdleTimeMS: 60_000,
+      waitQueueTimeoutMS: 8_000,
+      serverSelectionTimeoutMS: 10_000,
+      connectTimeoutMS: 10_000,
+      socketTimeoutMS: 45_000,
       retryWrites: true,
     });
 
+    // Cache the connection promise across warm serverless invocations. If the
+    // initial connection fails, clear it so a later request can retry cleanly.
     global.cryoMongoClientPromise = client.connect().catch((error: unknown) => {
-      // A failed connection must not poison the warm serverless instance.
       global.cryoMongoClientPromise = undefined;
       throw error;
     });
   }
 
-  return (await global.cryoMongoClientPromise).db(dbName);
+  const client = await global.cryoMongoClientPromise;
+  return client.db(dbName);
 }
