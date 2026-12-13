@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import NotificationSettings from "@/components/notification-settings";
 import { createClient } from "@/lib/supabase/client";
 import s from "./chat.module.css";
-import { decryptMessage, encryptMessage, ensureIdentity, getPublicIdentity, type EncryptedPayload } from "@/lib/e2ee";
+import { decryptMessage, encryptMessage, ensureIdentity, getKeyFingerprint, getPublicIdentity, type EncryptedPayload } from "@/lib/e2ee";
 
 type Person = { authUserId: string; username: string; lastMessage?: string; lastMessageAt?: string };
 type Msg = { id: string; senderId: string; text: string; encrypted?: EncryptedPayload | null; replyTo?: string; createdAt: string; read: boolean; edited: boolean; deleted: boolean; replyText: string; reactions: string[] };
@@ -36,6 +36,8 @@ export default function Chat() {
   const [forward, setForward] = useState("");
   const [smiles, setSmiles] = useState(false);
   const [error, setError] = useState("");
+  const [showVerification, setShowVerification] = useState(false);
+  const [verificationCodes, setVerificationCodes] = useState<{ mine: string; peer: string } | null>(null);
   const [tab, setTab] = useState<"chats" | "profile">("chats");
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string } | null>(null);
@@ -48,7 +50,10 @@ export default function Chat() {
     if (!peer) return setRecent((await api("/api/conversations")).conversations);
     const d = await api("/api/chat?with=" + peer.authUserId);
     setMe(d.me);
-    await ensureIdentity(d.me);
+    const ownIdentity = await ensureIdentity(d.me);
+    const peerIdentity = await getPublicIdentity(peer.authUserId);
+    const [mineFingerprint, peerFingerprint] = await Promise.all([getKeyFingerprint(ownIdentity.publicKey), getKeyFingerprint(peerIdentity.publicKey)]);
+    setVerificationCodes({ mine: mineFingerprint.match(/.{1,4}/g)?.join(" ") || mineFingerprint, peer: peerFingerprint.match(/.{1,4}/g)?.join(" ") || peerFingerprint });
     const decoded = await Promise.all((d.messages as Msg[]).map(async (message) => {
       if (!message.encrypted || message.deleted) return message;
       try {
@@ -176,8 +181,16 @@ export default function Chat() {
         <button className={s.icon} onClick={() => open(null)}>←</button>
         {avatar(peer)}
         <span className={s.who}><strong>@{peer.username}</strong><small>{seen}</small></span>
+        <button className={s.icon} onClick={() => setShowVerification(!showVerification)} aria-label="Verify encryption keys">🔐</button>
         <button className={s.icon} onClick={() => setFind(find === null ? "" : null)}>🔍</button>
       </header>
+      {showVerification && <div className={s.tools} style={{ display: "block", overflowWrap: "anywhere" }}>
+        <strong>Encryption safety numbers</strong>
+        <p>Compare these codes with {peer.username} using a separate trusted channel. If they do not match on both devices, do not send sensitive messages.</p>
+        <small>Your code</small><p>{verificationCodes?.mine || "Loading…"}</p>
+        <small>@{peer.username}&apos;s code</small><p>{verificationCodes?.peer || "Loading…"}</p>
+        <button onClick={() => setShowVerification(false)}>Close</button>
+      </div>}
       {find !== null && <input autoFocus className={s.search} value={find} onChange={e => setFind(e.target.value)} placeholder="Search in chat" />}
       <div className={s.feed}>
         {shown.map((m, i) => (
