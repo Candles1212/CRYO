@@ -75,7 +75,7 @@ export async function GET() {
 
   try {
     const initialized = await rpc(apiKey, "initialize", {
-      protocolVersion: "2025-06-18",
+      protocolVersion: "2025-11-25",
       capabilities: {},
       clientInfo: { name: "cryo-admin", version: "1.0.0" },
     });
