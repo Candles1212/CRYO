@@ -68,7 +68,7 @@ export async function POST(request: Request) {
       actor: actor.email,
       action: "member.data_erased",
       target: "deleted member",
-      details: failed ? `@${username}; Auth login deleted; ${failed} data cleanup operation(s) need review` : `@ ${username}; login and member data erased`,
+      details: failed ? `@${username}; Auth login deleted; ${failed} data cleanup operation(s) need review` : `@${username}; login and member data erased`,
       createdAt: new Date(),
     });
 
