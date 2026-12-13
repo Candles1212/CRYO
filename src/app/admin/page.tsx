@@ -168,7 +168,7 @@ export default function Admin() {
             <header><div><h3 id="erase-title">Permanently erase member data?</h3><p>This cannot be undone.</p></div></header>
             <p>Target: <strong>@{eraseTarget.username}</strong></p>
             <ul className="cryo-notes">
-              <li>Delete the member's Supabase login so they can no longer sign in.</li>
+              <li>Delete the member&apos;s Supabase login so they can no longer sign in.</li>
               <li>Erase their CRYO profile, messages, reports, public encryption key and push subscriptions.</li>
               <li>Remove announcements targeted to or created by this account.</li>
               <li>Encrypted messages are permanently deleted, not transferred or decrypted.</li>
