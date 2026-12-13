@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 
 type Member = { authUserId: string; username: string; email?: string; role?: string; suspended?: boolean; createdAt?: string };
-type Stats = { totalMembers: number; activeMembers: number; suspendedMembers: number; totalMessages: number; encryptionIdentities: number; membersWithoutEncryption: number; pushDevices: number };
+type Stats = { totalMembers: number; activeMembers: number; suspendedMembers: number; totalMessages: number; encryptionIdentities: number; membersWithoutEncryption: number; pushDevices: number; openReports: number; totalReports: number };
 type ActivityItem = { actor?: string; action?: string; target?: string; details?: string; createdAt?: string };
 type Overview = { stats: Stats; services: { mongodb: string; supabase: string; push: string }; recentActivity: ActivityItem[]; generatedAt: string };
 type Section = "overview" | "members" | "messages" | "security" | "reports" | "notifications" | "system" | "activity";
