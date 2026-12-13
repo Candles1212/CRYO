@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import NotificationSettings from "@/components/notification-settings";
+import { createClient } from "@/lib/supabase/client";
 import s from "./chat.module.css";
 
 type Person = { authUserId: string; username: string; lastMessage?: string; lastMessageAt?: string };
@@ -33,6 +35,9 @@ export default function Chat() {
   const [forward, setForward] = useState("");
   const [smiles, setSmiles] = useState(false);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<"chats" | "profile">("chats");
+  const [onlyUnread, setOnlyUnread] = useState(false);
+  const [my, setMy] = useState<{ username: string; email: string; role: string } | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const typedAt = useRef(0);
   const show = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -50,6 +55,7 @@ export default function Chat() {
     return () => window.clearInterval(timer);
   }, [load]);
   useEffect(() => { end.current?.scrollIntoView(); }, [messages.length]);
+  useEffect(() => { api("/api/profile").then(d => setMy(d.profile)).catch(show); }, []);
 
   function search(value: string) {
     setQuery(value);
@@ -88,26 +94,51 @@ export default function Chat() {
     } catch (e) { setDraft(text); show(e); }
   }
 
-  const avatar = (p: Person) => <span className={s.avatar}>{p.username.slice(0, 1).toUpperCase()}</span>;
+  async function signOut() {
+    await createClient().auth.signOut();
+    window.location.href = "/";
+  }
+
+  const avatar = (p: { username: string }) => <span className={s.avatar}>{p.username.slice(0, 1).toUpperCase()}</span>;
 
   if (!peer) {
     const searching = query.trim().length >= 2;
+    const list = searching ? found : recent.filter(p => !onlyUnread || status.unread[p.authUserId]);
     return (
       <main className={s.app}>
-        <header className={s.bar}><h1>CRYO</h1><a className={s.icon} href="/">⚙</a></header>
-        {forward && <button className={s.day} onClick={() => setForward("")}>Choose a chat to forward to ✕</button>}
-        <input className={s.search} value={query} onChange={e => search(e.target.value)} placeholder="🔍 Search username" />
-        <div className={s.list}>
-          {(searching ? found : recent).map(p => (
-            <button className={s.row} key={p.authUserId} onClick={() => open(p)}>
-              {avatar(p)}
-              <span className={s.copy}><strong>@{p.username}</strong><small>{searching ? "Tap to chat" : p.lastMessage || "Message deleted"}</small></span>
-              {!searching && p.lastMessageAt && <span className={s.meta}>{clock(p.lastMessageAt)}<br />{status.unread[p.authUserId] ? <span className={s.badge}>{status.unread[p.authUserId]}</span> : null}</span>}
-            </button>
-          ))}
-          {!(searching ? found : recent).length && <p className={s.empty}>{searching ? "No members found." : "Search a username to start chatting."}</p>}
-        </div>
+        <header className={s.bar}><img className={s.logo} src="/favicon.svg" alt="" /><h1>CRYO</h1></header>
+        {tab === "profile" ? (
+          <div className={s.profile}>
+            {my && <>{avatar(my)}<strong>@{my.username}</strong><small>{my.email}</small></>}
+            <NotificationSettings />
+            {my?.role === "admin" && <button className="small-action" onClick={() => { window.location.href = "/admin"; }}>Admin control</button>}
+            <button className="danger-action" onClick={signOut}>Sign out</button>
+          </div>
+        ) : (
+          <>
+            {forward && <button className={s.day} onClick={() => setForward("")}>Choose a chat to forward to ✕</button>}
+            <input className={s.search} value={query} onChange={e => search(e.target.value)} placeholder="Search or start a new chat" />
+            <div className={s.tabs}>
+              <button className={onlyUnread ? undefined : s.on} onClick={() => setOnlyUnread(false)}>All</button>
+              <button className={onlyUnread ? s.on : undefined} onClick={() => setOnlyUnread(true)}>Unread {Object.keys(status.unread).length || ""}</button>
+            </div>
+            <div className={s.list}>
+              {list.map(p => (
+                <button className={s.row} key={p.authUserId} onClick={() => open(p)}>
+                  {avatar(p)}
+                  <span className={s.copy}><strong>@{p.username}</strong><small>{searching ? "Tap to chat" : p.lastMessage || "Message deleted"}</small></span>
+                  {!searching && p.lastMessageAt && <span className={s.meta}>{clock(p.lastMessageAt)}<br />{status.unread[p.authUserId] ? <span className={s.badge}>{status.unread[p.authUserId]}</span> : null}</span>}
+                </button>
+              ))}
+              {!list.length && <p className={s.empty}>{searching ? "No members found." : onlyUnread ? "No unread chats." : "Search a username to start chatting."}</p>}
+            </div>
+          </>
+        )}
         {error && <p className={s.empty}>{error}</p>}
+        <nav className={s.nav}>
+          <button className={tab === "chats" ? s.on : undefined} onClick={() => setTab("chats")}>💬 Chats</button>
+          <button className={tab === "profile" ? s.on : undefined} onClick={() => setTab("profile")}>👤 Profile</button>
+        </nav>
       </main>
     );
   }
