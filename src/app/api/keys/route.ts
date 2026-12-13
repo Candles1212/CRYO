@@ -69,12 +69,11 @@ export async function POST(request: Request) {
     const keys = ctx.db.collection("e2ee_keys");
     await keys.createIndex({ userId: 1 }, { unique: true });
     const existing = await keys.findOne({ userId: ctx.userId });
-    if (existing && existing.keyId !== body.keyId) {
-      return fail("An encryption key is already registered. Key replacement is blocked until a verified recovery and rotation flow exists.", 409);
+    if (existing && existing.keyId !== body.keyId && body.reset !== true) {
+      return fail("An encryption key is already registered. Confirm a key reset to replace it.", 409);
     }
-    if (!existing) {
-      await keys.insertOne({
-        userId: ctx.userId,
+    if (!existing || existing.keyId !== body.keyId) {
+      await keys.updateOne({ userId: ctx.userId }, { $set: {
         keyId: body.keyId,
         publicKey: {
           kty: "EC",
@@ -85,7 +84,7 @@ export async function POST(request: Request) {
           key_ops: [],
         },
         createdAt: new Date(),
-      });
+      } }, { upsert: true });
     }
     return NextResponse.json({
       identity: { userId: ctx.userId, keyId: body.keyId, publicKey: body.publicKey },
