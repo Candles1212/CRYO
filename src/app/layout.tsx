@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./cryo-design.css";
+import "./cryo-polish.css";
 
 export const metadata: Metadata = {
   title: "CRYO — Connect privately",
