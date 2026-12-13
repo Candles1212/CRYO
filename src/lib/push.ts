@@ -20,6 +20,12 @@ export async function notify(db: Db, userId: string, payload: { title: string; b
   if (!publicKey || !privateKey) return;
   const col = db.collection("push_subscriptions");
   const subs = await col.find({ userId }).limit(10).toArray();
+  // Name the sender so the notification reads like a personal message, not generic spam.
+  const sender = await db.collection("users").findOne({ authUserId: payload.tag });
+  if (sender) {
+    const saved = await db.collection("contact_names").findOne({ ownerId: userId, peerId: payload.tag });
+    payload = { ...payload, title: String(saved?.name || "@" + sender.username), body: "Sent you a message on CRYO" };
+  }
   await Promise.all(subs.map(async s => {
     try {
       await webpush.sendNotification(s.subscription, JSON.stringify(payload), {

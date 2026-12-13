@@ -31,7 +31,9 @@ export async function GET(request: Request) {
       { projection: { _id: 0, authUserId: 1, username: 1, displayName: 1 } },
     ).limit(15).toArray();
 
-    return NextResponse.json({ users });
+    const saved = await db.collection("contact_names").find({ ownerId: user.id }).toArray();
+    const names = new Map(saved.map(n => [n.peerId, n.name]));
+    return NextResponse.json({ users: users.map(p => ({ ...p, nickname: names.get(p.authUserId) })) });
   } catch (error) {
     console.error("[CRYO users/search] failed:", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "User search is temporarily unavailable." }, { status: 503 });

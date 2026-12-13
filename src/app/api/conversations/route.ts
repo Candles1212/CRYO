@@ -12,7 +12,7 @@ export async function GET() {
     if (!profile) return NextResponse.json({ error: "Active member profile required." }, { status: 403 });
     const latest = await db.collection("messages").aggregate([
       { $match: { participants: user.id } },
-      { $project: { senderId: 1, text: 1, createdAt: 1, peerId: { $cond: [{ $eq: ["$senderId", user.id] }, "$recipientId", "$senderId"] } } },
+      { $project: { senderId: 1, text: 1, encrypted: 1, deleted: 1, createdAt: 1, peerId: { $cond: [{ $eq: ["$senderId", user.id] }, "$recipientId", "$senderId"] } } },
       { $sort: { createdAt: -1 } },
       { $group: { _id: "$peerId", message: { $first: "$$ROOT" } } },
       { $sort: { "message.createdAt": -1 } },
@@ -21,12 +21,14 @@ export async function GET() {
     const ids = latest.map(x => x._id);
     const people = await db.collection("users").find({ authUserId: { $in: ids }, suspended: { $ne: true } }, { projection: { _id: 0, authUserId: 1, username: 1, displayName: 1 } }).toArray();
     const byId = new Map(people.map(p => [p.authUserId, p]));
+    const saved = await db.collection("contact_names").find({ ownerId: user.id }).toArray();
+    const names = new Map(saved.map(n => [n.peerId, n.name]));
     const conversations = latest.flatMap(x => {
       const person = byId.get(x._id);
       if (!person) return [];
-      return [{ authUserId: person.authUserId, username: person.username, displayName: person.displayName, lastMessage: x.message.text, lastMessageAt: x.message.createdAt, lastSenderId: x.message.senderId }];
+      return [{ authUserId: person.authUserId, username: person.username, displayName: person.displayName, nickname: names.get(person.authUserId), lastMessage: x.message.deleted ? "Message deleted" : x.message.text, encrypted: x.message.deleted ? null : x.message.encrypted, lastMessageAt: x.message.createdAt, lastSenderId: x.message.senderId }];
     });
-    return NextResponse.json({ conversations });
+    return NextResponse.json({ me: user.id, conversations });
   } catch {
     return NextResponse.json({ error: "Could not load your conversations." }, { status: 500 });
   }

@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import s from "./chat.module.css";
 import { decryptMessage, encryptMessage, ensureIdentity, getKeyFingerprint, getPublicIdentity, getPublicIdentityIfRegistered, isPeerFingerprintTrusted, trustPeerFingerprint, runEncryptionSelfTest, type EncryptedPayload } from "@/lib/e2ee";
 
-type Person = { authUserId: string; username: string; lastMessage?: string; lastMessageAt?: string };
+type Person = { authUserId: string; username: string; nickname?: string; encrypted?: EncryptedPayload | null; lastSenderId?: string; lastMessage?: string; lastMessageAt?: string };
 type Msg = { id: string; senderId: string; text: string; encrypted?: EncryptedPayload | null; replyTo?: string; createdAt: string; read: boolean; edited: boolean; deleted: boolean; replyText: string; reactions: string[] };
 type Status = { unread: Record<string, number>; online: boolean; lastSeen: string | null; typing: boolean };
 
@@ -18,6 +18,7 @@ async function api(url: string, method = "GET", body?: object) {
 }
 const clock = (d: string) => new Date(d).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = (d: string) => new Date(d).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+const label = (p: Person) => p.nickname || "@" + p.username;
 const SMILES = ["😀", "😂", "😍", "😎", "😢", "😡", "👍", "🙏", "❤️", "🔥", "🎉", "👋"];
 
 export default function Chat() {
@@ -49,7 +50,17 @@ export default function Chat() {
 
   const load = useCallback(async () => {
     setStatus(await api("/api/presence" + (peer ? "?with=" + peer.authUserId : "")));
-    if (!peer) return setRecent((await api("/api/conversations")).conversations);
+    if (!peer) {
+      const list = await api("/api/conversations");
+      return setRecent(await Promise.all((list.conversations as Person[]).map(async (p) => {
+        if (!p.encrypted || !p.lastSenderId) return p;
+        try {
+          return { ...p, lastMessage: await decryptMessage(p.encrypted, list.me, p.lastSenderId, p.authUserId) };
+        } catch {
+          return { ...p, lastMessage: "🔒 Encrypted message" };
+        }
+      })));
+    }
     const d = await api("/api/chat?with=" + peer.authUserId);
     setMe(d.me);
     const ownIdentity = await ensureIdentity(d.me);
@@ -131,6 +142,17 @@ export default function Chat() {
     } catch (e) { setDraft(text); show(e); }
   }
 
+  async function rename() {
+    if (!peer) return;
+    const name = window.prompt(`Save a name for @${peer.username} (leave empty to remove)`, peer.nickname || "");
+    if (name === null) return;
+    try {
+      await api("/api/contacts", "PUT", { peerId: peer.authUserId, name: name.trim() });
+      setPeer({ ...peer, nickname: name.trim() });
+      setFound([]);
+    } catch (e) { show(e); }
+  }
+
   async function reportPeer() {
     if (!peer) return;
     const reason = window.prompt("Report reason: spam, harassment, impersonation, inappropriate_profile, other");
@@ -146,7 +168,7 @@ export default function Chat() {
     window.location.href = "/";
   }
 
-  const avatar = (p: { username: string }) => <span className={s.avatar}>{p.username.slice(0, 1).toUpperCase()}</span>;
+  const avatar = (p: { username: string; nickname?: string }) => <span className={s.avatar}>{(p.nickname || p.username).slice(0, 1).toUpperCase()}</span>;
 
   if (!peer) {
     const searching = query.trim().length >= 2;
@@ -175,7 +197,7 @@ export default function Chat() {
               {list.map(p => (
                 <button className={s.row} key={p.authUserId} onClick={() => open(p)}>
                   {avatar(p)}
-                  <span className={s.copy}><strong>@{p.username}</strong><small>{searching ? "Tap to chat" : p.lastMessage || "Message deleted"}</small></span>
+                  <span className={s.copy}><strong>{label(p)}</strong><small>{searching ? "Tap to chat" : p.lastMessage || "Message deleted"}</small></span>
                   {!searching && p.lastMessageAt && <span className={s.meta}>{clock(p.lastMessageAt)}<br />{status.unread[p.authUserId] ? <span className={s.badge}>{status.unread[p.authUserId]}</span> : null}</span>}
                 </button>
               ))}
@@ -200,7 +222,7 @@ export default function Chat() {
       <header className={s.bar}>
         <button className={s.icon} onClick={() => open(null)}>←</button>
         {avatar(peer)}
-        <span className={s.who}><strong>@{peer.username}</strong><small>{seen}</small></span>
+        <span className={s.who} onClick={rename} title="Save a name"><strong>{label(peer)} ✏️</strong><small>{peer.nickname ? `@${peer.username} ` : ""}{seen}</small></span>
         <button className={s.icon} onClick={reportPeer} aria-label="Report member" title="Report member">⚑</button>
         <button className={s.icon} onClick={() => setShowVerification(!showVerification)} aria-label="Verify encryption keys">🔐</button>
         <button className={s.icon} onClick={() => setFind(find === null ? "" : null)}>🔍</button>
