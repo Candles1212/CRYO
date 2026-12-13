@@ -48,9 +48,12 @@ export async function POST(request: Request) {
       createdAt: new Date(),
     });
 
-    await Promise.all(recipients.map((recipient) =>
-      notify(db, recipient.authUserId, { title, body: message, tag: "cryo-announcement" }).catch(() => undefined)
-    ));
+    for (let index = 0; index < recipients.length; index += 20) {
+      const batch = recipients.slice(index, index + 20);
+      await Promise.all(batch.map((recipient) =>
+        notify(db, recipient.authUserId, { title, body: message, tag: "cryo-announcement" }).catch(() => undefined)
+      ));
+    }
 
     return NextResponse.json({
       ok: true,
