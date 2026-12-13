@@ -165,3 +165,43 @@ export async function decryptMessage(
   );
   return decoder.decode(clear);
 }
+
+
+async function deleteIdentity(userId: string): Promise<void> {
+  const db = await openKeyDatabase();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).delete(userId);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("Could not clean up encryption self-test."));
+    tx.onabort = () => reject(tx.error || new Error("Encryption self-test cleanup was interrupted."));
+  }).finally(() => db.close());
+}
+
+/** Local cryptographic round-trip check; creates and removes temporary test identities. */
+export async function runEncryptionSelfTest(): Promise<boolean> {
+  const suffix = crypto.randomUUID();
+  const senderId = "self-test-sender-" + suffix;
+  const recipientId = "self-test-recipient-" + suffix;
+  const createTestIdentity = async (userId: string): Promise<PublicIdentity> => {
+    const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]) as CryptoKeyPair;
+    const publicKey = await crypto.subtle.exportKey("jwk", pair.publicKey);
+    const identity: StoredIdentity = { userId, keyId: await getKeyFingerprint(publicKey), publicKey, privateKey: pair.privateKey };
+    await saveIdentity(identity);
+    return { userId, keyId: identity.keyId, publicKey };
+  };
+  try {
+    const sender = await createTestIdentity(senderId);
+    const recipient = await createTestIdentity(recipientId);
+    const sample = "CRYO encryption self-test " + suffix;
+    const encrypted = await encryptMessage(sample, senderId, recipientId, sender, recipient);
+    const [senderClear, recipientClear] = await Promise.all([
+      decryptMessage(encrypted, senderId, senderId, recipientId),
+      decryptMessage(encrypted, recipientId, senderId, recipientId),
+    ]);
+    if (senderClear !== sample || recipientClear !== sample) throw new Error("Encryption round-trip mismatch.");
+    return true;
+  } finally {
+    await Promise.all([deleteIdentity(senderId), deleteIdentity(recipientId)]);
+  }
+}
