@@ -11,15 +11,17 @@ export type EncryptedPayload = {
 
 const DB_NAME = "cryo-e2ee";
 const STORE = "identities";
+const TRUST_STORE = "trusted-peers";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 type StoredIdentity = { userId: string; keyId: string; publicKey: JsonWebKey; privateKey: CryptoKey };
 
 function openKeyDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(DB_NAME, 2);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE, { keyPath: "userId" });
+      if (!request.result.objectStoreNames.contains(TRUST_STORE)) request.result.createObjectStore(TRUST_STORE, { keyPath: "id" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error("Could not open secure key storage."));
@@ -205,4 +207,32 @@ export async function runEncryptionSelfTest(): Promise<boolean> {
   } finally {
     await Promise.all([deleteIdentity(senderId), deleteIdentity(recipientId)]);
   }
+}
+
+
+/** Return null only when a peer has not enrolled an encryption identity yet. */
+export async function getPublicIdentityIfRegistered(userId: string): Promise<PublicIdentity | null> {
+  return serverIdentity(userId);
+}
+
+
+/** Locally remember a peer fingerprint only after the user compares it out-of-band. */
+export async function isPeerFingerprintTrusted(ownerId: string, peerId: string, fingerprint: string): Promise<boolean> {
+  const db = await openKeyDatabase();
+  return new Promise<boolean>((resolve, reject) => {
+    const request = db.transaction(TRUST_STORE, "readonly").objectStore(TRUST_STORE).get(`${ownerId}:${peerId}`);
+    request.onsuccess = () => resolve(Boolean(request.result && request.result.fingerprint === fingerprint));
+    request.onerror = () => reject(request.error || new Error("Could not read local verification status."));
+  }).finally(() => db.close());
+}
+
+export async function trustPeerFingerprint(ownerId: string, peerId: string, fingerprint: string): Promise<void> {
+  const db = await openKeyDatabase();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(TRUST_STORE, "readwrite");
+    tx.objectStore(TRUST_STORE).put({ id: `${ownerId}:${peerId}`, ownerId, peerId, fingerprint, verifiedAt: new Date().toISOString() });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("Could not save local verification status."));
+    tx.onabort = () => reject(tx.error || new Error("Saving verification status was interrupted."));
+  }).finally(() => db.close());
 }

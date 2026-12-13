@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import NotificationSettings from "@/components/notification-settings";
 import { createClient } from "@/lib/supabase/client";
 import s from "./chat.module.css";
-import { decryptMessage, encryptMessage, ensureIdentity, getKeyFingerprint, getPublicIdentity, runEncryptionSelfTest, type EncryptedPayload } from "@/lib/e2ee";
+import { decryptMessage, encryptMessage, ensureIdentity, getKeyFingerprint, getPublicIdentity, getPublicIdentityIfRegistered, isPeerFingerprintTrusted, trustPeerFingerprint, runEncryptionSelfTest, type EncryptedPayload } from "@/lib/e2ee";
 
 type Person = { authUserId: string; username: string; lastMessage?: string; lastMessageAt?: string };
 type Msg = { id: string; senderId: string; text: string; encrypted?: EncryptedPayload | null; replyTo?: string; createdAt: string; read: boolean; edited: boolean; deleted: boolean; replyText: string; reactions: string[] };
@@ -38,7 +38,8 @@ export default function Chat() {
   const [error, setError] = useState("");
   const [showVerification, setShowVerification] = useState(false);
   const [cryptoTest, setCryptoTest] = useState("");
-  const [verificationCodes, setVerificationCodes] = useState<{ mine: string; peer: string } | null>(null);
+  const [verificationCodes, setVerificationCodes] = useState<{ mine: string; peer: string; rawPeer: string } | null>(null);
+  const [peerVerified, setPeerVerified] = useState(false);
   const [tab, setTab] = useState<"chats" | "profile">("chats");
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string } | null>(null);
@@ -52,9 +53,15 @@ export default function Chat() {
     const d = await api("/api/chat?with=" + peer.authUserId);
     setMe(d.me);
     const ownIdentity = await ensureIdentity(d.me);
-    const peerIdentity = await getPublicIdentity(peer.authUserId);
-    const [mineFingerprint, peerFingerprint] = await Promise.all([getKeyFingerprint(ownIdentity.publicKey), getKeyFingerprint(peerIdentity.publicKey)]);
-    setVerificationCodes({ mine: mineFingerprint.match(/.{1,4}/g)?.join(" ") || mineFingerprint, peer: peerFingerprint.match(/.{1,4}/g)?.join(" ") || peerFingerprint });
+    const peerIdentity = await getPublicIdentityIfRegistered(peer.authUserId);
+    if (peerIdentity) {
+      const [mineFingerprint, peerFingerprint] = await Promise.all([getKeyFingerprint(ownIdentity.publicKey), getKeyFingerprint(peerIdentity.publicKey)]);
+      setVerificationCodes({ mine: mineFingerprint.match(/.{1,4}/g)?.join(" ") || mineFingerprint, peer: peerFingerprint.match(/.{1,4}/g)?.join(" ") || peerFingerprint, rawPeer: peerFingerprint });
+      setPeerVerified(await isPeerFingerprintTrusted(d.me, peer.authUserId, peerFingerprint));
+    } else {
+      setVerificationCodes(null);
+      setPeerVerified(false);
+    }
     const decoded = await Promise.all((d.messages as Msg[]).map(async (message) => {
       if (!message.encrypted || message.deleted) return message;
       try {
@@ -190,8 +197,10 @@ export default function Chat() {
       {showVerification && <div className={s.tools} style={{ display: "block", overflowWrap: "anywhere" }}>
         <strong>Encryption safety numbers</strong>
         <p>Compare these codes with {peer.username} using a separate trusted channel. If they do not match on both devices, do not send sensitive messages.</p>
-        <small>Your code</small><p>{verificationCodes?.mine || "Loading…"}</p>
-        <small>@{peer.username}&apos;s code</small><p>{verificationCodes?.peer || "Loading…"}</p>
+        <p><strong>{peerVerified ? "✓ This device trusts the current peer fingerprint" : "Not verified on this device"}</strong></p>
+        {verificationCodes?.rawPeer && <button onClick={async () => { try { await trustPeerFingerprint(me, peer.authUserId, verificationCodes.rawPeer); setPeerVerified(true); setError(""); } catch (e) { show(e); } }}>I compared the codes and they match</button>}
+        <small>Your code</small><p>{verificationCodes?.mine || "Not registered yet"}</p>
+        <small>@{peer.username}&apos;s code</small><p>{verificationCodes?.peer || "Not registered yet"}</p>
         <button onClick={() => setShowVerification(false)}>Close</button>
       </div>}
       {find !== null && <input autoFocus className={s.search} value={find} onChange={e => setFind(e.target.value)} placeholder="Search in chat" />}
