@@ -1,0 +1,30 @@
+main:has(> header > img) > header { position: sticky; }
+main:has(> header > img) > header > img { display: none; }
+main:has(> header > img) > header > h1 { order: 1; margin: 0; flex: 1; }
+header > .x-me { order: 0; position: relative; width: 52px; height: 52px; border-radius: 50%; border: 2px solid #1d6bff; background: #0b1a45; color: #35b4ff; font: 700 20px "Space Grotesk", sans-serif; }
+header > .x-me::after { content: ""; position: absolute; right: -1px; bottom: 1px; width: 13px; height: 13px; border-radius: 50%; background: #00e676; border: 2px solid #050a17; }
+header > .x-top { order: 2; border: 0; background: none; color: #fff; font-size: 34px; line-height: 1; padding: 4px; }
+header > .x-dots { order: 3; font-size: 28px; }
+.x-menu { position: absolute; top: 70px; right: 12px; z-index: 40; display: grid; min-width: 210px; padding: 6px; border-radius: 14px; background: #0d1730; border: 1px solid #1b2a4d; }
+.x-menu button { border: 0; background: none; color: #fff; text-align: left; padding: 13px 14px; font-size: 15px; }
+
+main:has(> header > img) > input:not(.show):placeholder-shown { display: none; }
+main:has(> header > img) > input + div, main:has(> header > img) > div:has(> .x-tab) { display: flex; justify-content: space-between; }
+main div:has(> .x-tab) > button:nth-of-type(2):not(.x-tab) { display: none; }
+main div:has(> .x-tab) > button:first-of-type { font-size: 0; }
+main div:has(> .x-tab) > button:first-of-type::after { content: "💬 Chats"; font-size: 14px; }
+main div:has(> .x-tab) > .x-tab { background: none; color: #8d9cc4; padding: 12px 10px; font-size: 14px; }
+
+main:has(> header > img) > nav { grid-template-columns: repeat(5, 1fr); gap: 0; align-items: center; padding-left: 4px; padding-right: 4px; }
+main:has(> header > img) > nav > button:first-of-type { order: 1; }
+main:has(> header > img) > nav > button:nth-of-type(2) { order: 5; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7' r='4.5'/%3E%3Cpath d='M3 22c0-5 4-8 9-8s9 3 9 8z'/%3E%3C/svg%3E"); }
+main:has(> header > img) > nav > button:nth-of-type(2)::after { content: "Profile"; }
+main:has(> header > img) > nav > .x-nav { order: 2; font-size: 11px; --icon: none; }
+main:has(> header > img) > nav > .x-nav::before, main:has(> header > img) > nav > .x-nav::after, main:has(> header > img) > nav > .x-plus::before, main:has(> header > img) > nav > .x-plus::after { display: none; }
+.x-nav span { font-size: 22px; filter: grayscale(1); }
+main:has(> header > img) > nav > .x-calls { order: 4; }
+main:has(> header > img) > nav > .x-plus { order: 3; justify-self: center; justify-content: center; width: 58px; height: 58px; padding: 0; border-radius: 50%; background: #0a66ff; color: #fff; font-size: 34px; }
+
+.x-soon { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(2, 6, 16, .75); }
+.x-soon > div { width: min(80vw, 320px); padding: 24px; text-align: center; border-radius: 20px; background: #0d1730; color: #fff; }
+.x-soon button { border: 0; border-radius: 999px; background: #0a66ff; color: #fff; padding: 10px 32px; }
