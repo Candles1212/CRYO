@@ -46,38 +46,101 @@ export default function Chat() {
   const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string } | null>(null);
   const [myFingerprint, setMyFingerprint] = useState("");
   const end = useRef<HTMLDivElement>(null);
-  const gesture = useRef<{ x: number; y: number; timer: number | null; long: boolean } | null>(null);
+  const gesture = useRef<{ startX: number; startY: number; timer: number | null; long: boolean; element: HTMLDivElement; indicator: HTMLSpanElement | null; horizontal: boolean } | null>(null);
   const skipClick = useRef(false);
+  function clearGestureTimer(g: NonNullable<typeof gesture.current>) {
+    if (g.timer !== null) window.clearTimeout(g.timer);
+    g.timer = null;
+  }
   function messagePointerDown(e: React.PointerEvent<HTMLDivElement>, message: Msg) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    gesture.current = { x: e.clientX, y: e.clientY, timer: window.setTimeout(() => {
-      if (!gesture.current) return;
-      gesture.current.long = true;
+    const element = e.currentTarget;
+    const g = { startX: e.clientX, startY: e.clientY, timer: null as number | null, long: false, element, indicator: null as HTMLSpanElement | null, horizontal: false };
+    gesture.current = g;
+    try { element.setPointerCapture(e.pointerId); } catch {}
+    g.timer = window.setTimeout(() => {
+      if (gesture.current !== g || g.horizontal) return;
+      g.long = true;
       skipClick.current = true;
       setPicked(message);
       if (navigator.vibrate) navigator.vibrate(12);
-    }, 480), long: false };
+    }, 480);
+  }
+  function showSwipeIndicator(g: NonNullable<typeof gesture.current>, direction: "reply" | "actions", progress: number) {
+    if (!g.indicator) {
+      const badge = document.createElement("span");
+      badge.setAttribute("aria-hidden", "true");
+      Object.assign(badge.style, {
+        position: "absolute", top: "50%", width: "30px", height: "30px",
+        display: "grid", placeItems: "center", borderRadius: "50%",
+        color: "#fff", fontSize: "17px", fontWeight: "700",
+        background: "linear-gradient(145deg,#1687ff,#0756b7)",
+        boxShadow: "0 5px 16px rgba(0,113,255,.3)",
+        pointerEvents: "none", zIndex: "2", opacity: "0",
+        transition: "opacity 50ms linear, transform 50ms linear"
+      });
+      g.element.appendChild(badge);
+      g.indicator = badge;
+    }
+    const badge = g.indicator;
+    badge.textContent = direction === "reply" ? "↩" : "⋯";
+    badge.style.left = direction === "reply" ? "-38px" : "auto";
+    badge.style.right = direction === "actions" ? "-38px" : "auto";
+    badge.style.opacity = String(progress);
+    badge.style.transform = `translateY(-50%) scale(${.65 + progress * .35})`;
+    badge.style.background = direction === "reply" ? "linear-gradient(145deg,#1687ff,#0756b7)" : "linear-gradient(145deg,#53627c,#28364e)";
+  }
+  function finishSwipe(g: NonNullable<typeof gesture.current>) {
+    const element = g.element;
+    element.style.transition = "transform 260ms cubic-bezier(.2,.85,.25,1.15), filter 220ms ease";
+    element.style.transform = "translate3d(0,0,0) scale(1)";
+    element.style.filter = "";
+    if (g.indicator) {
+      g.indicator.style.opacity = "0";
+      window.setTimeout(() => g.indicator?.remove(), 280);
+    }
+    window.setTimeout(() => { element.style.transition = ""; }, 280);
   }
   function messagePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     const g = gesture.current;
-    if (!g) return;
-    if (Math.abs(e.clientX - g.x) > 12 || Math.abs(e.clientY - g.y) > 12) {
-      if (g.timer !== null) window.clearTimeout(g.timer);
-      g.timer = null;
+    if (!g || g.element !== e.currentTarget || g.long) return;
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+    if (Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      clearGestureTimer(g);
+      g.horizontal = true;
+      const limited = Math.max(-112, Math.min(112, dx));
+      const progress = Math.min(1, Math.abs(limited) / 78);
+      // Direct JavaScript transform follows the pointer on every move.
+      g.element.style.transition = "none";
+      g.element.style.transform = `translate3d(${limited}px,0,0) scale(${1 - progress * .015})`;
+      g.element.style.filter = "brightness(1.08)";
+      showSwipeIndicator(g, limited > 0 ? "reply" : "actions", progress);
+    } else if (Math.abs(dy) > 12) {
+      clearGestureTimer(g);
     }
   }
   function messagePointerUp(e: React.PointerEvent<HTMLDivElement>, message: Msg) {
     const g = gesture.current;
-    if (!g) return;
-    if (g.timer !== null) window.clearTimeout(g.timer);
-    const dx = e.clientX - g.x;
-    const dy = e.clientY - g.y;
-    if (!g.long && Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+    if (!g || g.element !== e.currentTarget) return;
+    clearGestureTimer(g);
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+    const accepted = !g.long && g.horizontal && Math.abs(dx) > 62 && Math.abs(dx) > Math.abs(dy) * 1.2;
+    finishSwipe(g);
+    if (accepted) {
       skipClick.current = true;
       if (dx > 0) { setReply(message); setEditing(""); setPicked(null); }
       else setPicked(message);
       if (navigator.vibrate) navigator.vibrate(8);
     }
+    gesture.current = null;
+  }
+  function messagePointerCancel() {
+    const g = gesture.current;
+    if (!g) return;
+    clearGestureTimer(g);
+    finishSwipe(g);
     gesture.current = null;
   }
   function messageClick(message: Msg) {
@@ -304,7 +367,7 @@ export default function Chat() {
         {shown.map((m, i) => (
           <div key={m.id} style={{ display: "contents" }}>
             {(i === 0 || day(shown[i - 1].createdAt) !== day(m.createdAt)) && <span className={s.day}>{day(m.createdAt)}</span>}
-            <div className={m.senderId === me ? `${s.msg} ${s.mine}` : s.msg} onPointerDown={e => !m.deleted && messagePointerDown(e, m)} onPointerMove={messagePointerMove} onPointerUp={e => messagePointerUp(e, m)} onPointerCancel={() => { if (gesture.current?.timer !== null && gesture.current?.timer !== undefined) window.clearTimeout(gesture.current.timer); gesture.current = null; }} onContextMenu={e => { e.preventDefault(); if (!m.deleted) setPicked(m); }} onClick={() => !m.deleted && messageClick(m)}>
+            <div className={m.senderId === me ? `${s.msg} ${s.mine}` : s.msg} onPointerDown={e => !m.deleted && messagePointerDown(e, m)} onPointerMove={messagePointerMove} onPointerUp={e => messagePointerUp(e, m)} onLostPointerCapture={messagePointerCancel} onPointerCancel={messagePointerCancel} onContextMenu={e => { e.preventDefault(); if (!m.deleted) setPicked(m); }} onClick={() => !m.deleted && messageClick(m)}>
               {m.replyText && <span className={s.quote}>{m.replyText}</span>}
               {m.deleted ? <em>🚫 Message deleted</em> : m.text}
               <span className={s.time}>{m.edited && !m.deleted ? "edited " : ""}{clock(m.createdAt)} {m.senderId === me && <span className={m.read ? s.read : undefined}>{m.read ? "✓✓" : "✓"}</span>} {m.reactions.join("")}</span>
