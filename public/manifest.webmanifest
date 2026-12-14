@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "CRYO",
+  "short_name": "CRYO",
+  "description": "Connect privately.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080d18",
+  "theme_color": "#08265f",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
