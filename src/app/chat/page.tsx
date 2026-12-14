@@ -46,11 +46,16 @@ export default function Chat() {
   const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string } | null>(null);
   const [myFingerprint, setMyFingerprint] = useState("");
   const end = useRef<HTMLDivElement>(null);
-  const gesture = useRef<{ x: number; y: number; timer: number | null; long: boolean } | null>(null);
+  const gesture = useRef<{ x: number; y: number; timer: number | null; long: boolean; element: HTMLDivElement; horizontal: boolean } | null>(null);
   const skipClick = useRef(false);
   function messagePointerDown(e: React.PointerEvent<HTMLDivElement>, message: Msg) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    gesture.current = { x: e.clientX, y: e.clientY, timer: window.setTimeout(() => {
+    const element = e.currentTarget;
+    element.style.transition = "none";
+    element.style.transform = "translateX(0px)";
+    element.dataset.swipe = "";
+    element.style.setProperty("--swipe-progress", "0");
+    gesture.current = { x: e.clientX, y: e.clientY, element, horizontal: false, timer: window.setTimeout(() => {
       if (!gesture.current) return;
       gesture.current.long = true;
       skipClick.current = true;
@@ -61,10 +66,27 @@ export default function Chat() {
   function messagePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     const g = gesture.current;
     if (!g) return;
-    if (Math.abs(e.clientX - g.x) > 12 || Math.abs(e.clientY - g.y) > 12) {
+    const dx = e.clientX - g.x;
+    const dy = e.clientY - g.y;
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
       if (g.timer !== null) window.clearTimeout(g.timer);
       g.timer = null;
     }
+    if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      g.horizontal = true;
+      const offset = Math.max(-104, Math.min(104, dx));
+      const progress = Math.min(1, Math.abs(offset) / 76);
+      g.element.style.transform = `translate3d(${offset}px,0,0) scale(${1 - progress * .018})`;
+      g.element.dataset.swipe = offset > 0 ? "reply" : "actions";
+      g.element.style.setProperty("--swipe-progress", String(progress));
+    }
+  }
+  function resetSwipe(element: HTMLDivElement) {
+    element.style.transition = "transform .28s cubic-bezier(.2,.85,.25,1.18), filter .2s ease";
+    element.style.transform = "translate3d(0,0,0) scale(1)";
+    element.style.setProperty("--swipe-progress", "0");
+    element.dataset.swipe = "";
+    window.setTimeout(() => { element.style.transition = ""; }, 300);
   }
   function messagePointerUp(e: React.PointerEvent<HTMLDivElement>, message: Msg) {
     const g = gesture.current;
@@ -72,7 +94,9 @@ export default function Chat() {
     if (g.timer !== null) window.clearTimeout(g.timer);
     const dx = e.clientX - g.x;
     const dy = e.clientY - g.y;
-    if (!g.long && Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+    const accepted = g.horizontal && Math.abs(dx) > 62 && Math.abs(dx) > Math.abs(dy) * 1.15;
+    resetSwipe(g.element);
+    if (!g.long && accepted) {
       skipClick.current = true;
       if (dx > 0) { setReply(message); setEditing(""); setPicked(null); }
       else setPicked(message);
@@ -304,7 +328,7 @@ export default function Chat() {
         {shown.map((m, i) => (
           <div key={m.id} style={{ display: "contents" }}>
             {(i === 0 || day(shown[i - 1].createdAt) !== day(m.createdAt)) && <span className={s.day}>{day(m.createdAt)}</span>}
-            <div className={m.senderId === me ? `${s.msg} ${s.mine}` : s.msg} onPointerDown={e => !m.deleted && messagePointerDown(e, m)} onPointerMove={messagePointerMove} onPointerUp={e => messagePointerUp(e, m)} onPointerCancel={() => { if (gesture.current?.timer !== null && gesture.current?.timer !== undefined) window.clearTimeout(gesture.current.timer); gesture.current = null; }} onContextMenu={e => { e.preventDefault(); if (!m.deleted) setPicked(m); }} onClick={() => !m.deleted && messageClick(m)}>
+            <div className={m.senderId === me ? `${s.msg} ${s.mine}` : s.msg} onPointerDown={e => !m.deleted && messagePointerDown(e, m)} onPointerMove={messagePointerMove} onPointerUp={e => messagePointerUp(e, m)} onPointerCancel={() => { const g = gesture.current; if (g?.timer !== null && g?.timer !== undefined) window.clearTimeout(g.timer); if (g) resetSwipe(g.element); gesture.current = null; }} onContextMenu={e => { e.preventDefault(); if (!m.deleted) setPicked(m); }} onClick={() => !m.deleted && messageClick(m)}>
               {m.replyText && <span className={s.quote}>{m.replyText}</span>}
               {m.deleted ? <em>🚫 Message deleted</em> : m.text}
               <span className={s.time}>{m.edited && !m.deleted ? "edited " : ""}{clock(m.createdAt)} {m.senderId === me && <span className={m.read ? s.read : undefined}>{m.read ? "✓✓" : "✓"}</span>} {m.reactions.join("")}</span>
