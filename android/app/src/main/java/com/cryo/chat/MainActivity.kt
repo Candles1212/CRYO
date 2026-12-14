@@ -1,21 +1,33 @@
 package com.cryo.chat
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.google.firebase.messaging.FirebaseMessaging
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val appHost = "cryo-eosin.vercel.app"
+    private var pageReady = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        createNotificationChannel()
+        requestNotificationPermission()
+
         webView = WebView(this)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
@@ -33,10 +45,70 @@ class MainActivity : Activity() {
                     true
                 }
             }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                pageReady = true
+                registerSavedToken()
+            }
         }
         setContentView(webView)
         if (savedInstanceState == null) webView.loadUrl("https://$appHost")
         else webView.restoreState(savedInstanceState)
+
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+            getSharedPreferences("cryo_fcm", Context.MODE_PRIVATE)
+                .edit().putString("token", token).apply()
+            registerToken(token)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        registerSavedToken()
+    }
+
+    private fun registerSavedToken() {
+        if (!pageReady || !::webView.isInitialized) return
+        val token = getSharedPreferences("cryo_fcm", Context.MODE_PRIVATE).getString("token", null)
+        if (!token.isNullOrBlank()) registerToken(token)
+    }
+
+    private fun registerToken(token: String) {
+        if (!pageReady || !::webView.isInitialized) return
+        val safeToken = JSONObject.quote(token)
+        val script = """
+            (async () => {
+              try {
+                await fetch('/api/notifications/register-fcm', {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ token: $safeToken })
+                });
+              } catch (_) {}
+            })();
+        """.trimIndent()
+        runOnUiThread { webView.evaluateJavascript(script, null) }
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                "cryo_messages",
+                "CRYO messages",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "New encrypted messages on CRYO" }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+        }
     }
 
     @Deprecated("Deprecated in Android API")
@@ -51,6 +123,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        pageReady = false
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
