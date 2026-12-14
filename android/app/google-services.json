@@ -1,0 +1,24 @@
+{
+  "project_info": {
+    "project_number": "646072728234",
+    "project_id": "cryo-notifications",
+    "storage_bucket": "cryo-notifications.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:646072728234:android:8000678b24a430e0822ed3",
+        "android_client_info": {
+          "package_name": "com.cryo.chat"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyB6OSXoyCMTknG8oLCKibwJjDFgLss_WCM"
+        }
+      ],
+      "services": {}
+    }
+  ],
+  "configuration_version": "1"
+}
