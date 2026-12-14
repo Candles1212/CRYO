@@ -5,14 +5,13 @@ import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
 import "./chrome.css";
 
-type Nodes = { main: HTMLElement | null; header: HTMLElement | null; tabs: HTMLElement | null; nav: HTMLElement | null };
-const none: Nodes = { main: null, header: null, tabs: null, nav: null };
+type Nodes = { main: HTMLElement | null; header: HTMLElement | null };
+const none: Nodes = { main: null, header: null };
 
 export default function Chrome() {
   const [nodes, setNodes] = useState<Nodes>(none);
   const [name, setName] = useState("");
   const [menu, setMenu] = useState(false);
-  const [soon, setSoon] = useState("");
 
   useEffect(() => {
     const find = () => {
@@ -20,8 +19,6 @@ export default function Chrome() {
       const main = header?.parentElement ?? null;
       const next = {
         main, header,
-        tabs: main?.querySelector<HTMLElement>(":scope > input + div") ?? null,
-        nav: main?.querySelector<HTMLElement>(":scope > nav") ?? null,
       };
       setNodes(old => (old.main === next.main && old.header === next.header && old.tabs === next.tabs && old.nav === next.nav ? old : next));
     };
@@ -32,7 +29,7 @@ export default function Chrome() {
     return () => watch.disconnect();
   }, []);
 
-  const { main, header, tabs, nav } = nodes;
+  const { main, header } = nodes;
   const click = (selector: string) => main?.querySelector<HTMLElement>(selector)?.click();
   const chats = () => { setMenu(false); click(":scope > nav > button:first-of-type"); };
   const profile = () => { setMenu(false); click(":scope > nav > button:nth-of-type(2)"); };
@@ -63,22 +60,6 @@ export default function Chrome() {
             </div>
           )}
         </>, header)}
-      {tabs && createPortal(
-        <>
-          <button className="x-tab" onClick={() => setSoon("Communities")}>👥 Communities</button>
-          <button className="x-tab" onClick={() => setSoon("Calls")}>📞 Calls</button>
-        </>, tabs)}
-      {nav && createPortal(
-        <>
-          <button className="x-nav x-comm" onClick={() => setSoon("Communities")}><span>👥</span>Communities</button>
-          <button className="x-plus" onClick={search} aria-label="New chat">+</button>
-          <button className="x-nav x-calls" onClick={() => setSoon("Calls")}><span>📞</span>Calls</button>
-        </>, nav)}
-      {soon && main && (
-        <div className="x-soon" role="dialog" onClick={() => setSoon("")}>
-          <div><h2>{soon}</h2><p>{soon} are coming soon.</p><button>OK</button></div>
-        </div>
-      )}
     </>
   );
 }
