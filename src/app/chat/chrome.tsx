@@ -20,7 +20,7 @@ export default function Chrome() {
       const next = {
         main, header,
       };
-      setNodes(old => (old.main === next.main && old.header === next.header && old.tabs === next.tabs && old.nav === next.nav ? old : next));
+      setNodes(old => (old.main === next.main && old.header === next.header ? old : next));
     };
     find();
     const watch = new MutationObserver(find);
