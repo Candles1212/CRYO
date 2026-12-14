@@ -52,13 +52,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Supabase could not delete this login. No MongoDB member data was changed." }, { status: 502 });
     }
 
-    // Erase the member's app data and every encrypted key record. Ciphertext is removed,
-    // not decrypted or exposed. Keep only a minimal admin audit event below.
+    // Remove app data, encrypted keys, browser subscriptions, and native FCM device tokens.
     const results = await Promise.allSettled([
       db.collection("messages").deleteMany({ $or: [{ participants: userId }, { senderId: userId }, { recipientId: userId }] }),
       db.collection("reports").deleteMany({ $or: [{ reporterId: userId }, { reportedUserId: userId }] }),
       db.collection("e2ee_keys").deleteMany({ userId }),
       db.collection("push_subscriptions").deleteMany({ userId }),
+      db.collection("fcm_tokens").deleteMany({ userId }),
       db.collection("announcements").deleteMany({ $or: [{ targetUserId: userId }, { createdBy: userId }] }),
       users.deleteMany({ authUserId: userId }),
     ]);
