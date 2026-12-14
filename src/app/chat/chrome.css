@@ -9,12 +9,9 @@ header > .x-dots { order: 3; font-size: 28px; }
 .x-menu button { border: 0; background: none; color: #fff; text-align: left; padding: 13px 14px; font-size: 15px; }
 
 main[class]:has(> header > img) > input:not(.show):placeholder-shown { display: none; }
-main[class]:has(> header > img) > input + div, main[class]:has(> header > img) > div:has(> .x-tab) { display: flex; justify-content: space-between; }
-main div:has(> .x-tab) > button:nth-of-type(2):not(.x-tab) { display: none; }
-main div:has(> .x-tab) > button:first-of-type { font-size: 0; }
-main div:has(> .x-tab) > button:first-of-type::after { content: "💬 Chats"; font-size: 14px; }
-main div:has(> .x-tab) > .x-tab { background: none; color: #8d9cc4; padding: 12px 10px; font-size: 14px; }
-
+/* Keep the bottom navigation as the only visible Chats / Communities / Calls navigation. */
+main[class]:has(> header > img) > input + div { display: none !important; }
+main[class]:has(> header > img) > div:has(> .x-tab) { display: none !important; }
 main[class]:has(> header > img) > nav { grid-template-columns: repeat(5, 1fr); gap: 0; align-items: center; padding-left: 4px; padding-right: 4px; }
 main[class]:has(> header > img) > nav > button:first-of-type { order: 1; }
 main[class]:has(> header > img) > nav > button:nth-of-type(2) { order: 5; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7' r='4.5'/%3E%3Cpath d='M3 22c0-5 4-8 9-8s9 3 9 8z'/%3E%3C/svg%3E"); }
