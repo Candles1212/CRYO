@@ -78,15 +78,28 @@ class MainActivity : Activity() {
         if (!pageReady || !::webView.isInitialized) return
         val safeToken = JSONObject.quote(token)
         val script = """
-            (async () => {
-              try {
-                await fetch('/api/notifications/register-fcm', {
-                  method: 'POST',
-                  credentials: 'include',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ token: $safeToken })
-                });
-              } catch (_) {}
+            (() => {
+              if (window.__cryoFcmRetryTimer) clearInterval(window.__cryoFcmRetryTimer);
+              let attempts = 0;
+              const register = async () => {
+                attempts += 1;
+                try {
+                  const response = await fetch('/api/notifications/register-fcm', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: $safeToken })
+                  });
+                  if (response.ok || attempts >= 40) {
+                    clearInterval(window.__cryoFcmRetryTimer);
+                    window.__cryoFcmRetryTimer = null;
+                  }
+                } catch (_) {
+                  if (attempts >= 40) clearInterval(window.__cryoFcmRetryTimer);
+                }
+              };
+              register();
+              window.__cryoFcmRetryTimer = setInterval(register, 15000);
             })();
         """.trimIndent()
         runOnUiThread { webView.evaluateJavascript(script, null) }
