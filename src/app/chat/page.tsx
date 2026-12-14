@@ -46,6 +46,44 @@ export default function Chat() {
   const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string } | null>(null);
   const [myFingerprint, setMyFingerprint] = useState("");
   const end = useRef<HTMLDivElement>(null);
+  const gesture = useRef<{ x: number; y: number; timer: number | null; long: boolean } | null>(null);
+  const skipClick = useRef(false);
+  function messagePointerDown(e: React.PointerEvent<HTMLDivElement>, message: Msg) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    gesture.current = { x: e.clientX, y: e.clientY, timer: window.setTimeout(() => {
+      if (!gesture.current) return;
+      gesture.current.long = true;
+      skipClick.current = true;
+      setPicked(message);
+      if (navigator.vibrate) navigator.vibrate(12);
+    }, 480), long: false };
+  }
+  function messagePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const g = gesture.current;
+    if (!g) return;
+    if (Math.abs(e.clientX - g.x) > 12 || Math.abs(e.clientY - g.y) > 12) {
+      if (g.timer !== null) window.clearTimeout(g.timer);
+      g.timer = null;
+    }
+  }
+  function messagePointerUp(e: React.PointerEvent<HTMLDivElement>, message: Msg) {
+    const g = gesture.current;
+    if (!g) return;
+    if (g.timer !== null) window.clearTimeout(g.timer);
+    const dx = e.clientX - g.x;
+    const dy = e.clientY - g.y;
+    if (!g.long && Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      skipClick.current = true;
+      if (dx > 0) { setReply(message); setEditing(""); setPicked(null); }
+      else setPicked(message);
+      if (navigator.vibrate) navigator.vibrate(8);
+    }
+    gesture.current = null;
+  }
+  function messageClick(message: Msg) {
+    if (skipClick.current) { skipClick.current = false; return; }
+    setPicked(picked?.id === message.id ? null : message);
+  }
   const typedAt = useRef(0);
   const show = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
 
@@ -266,7 +304,7 @@ export default function Chat() {
         {shown.map((m, i) => (
           <div key={m.id} style={{ display: "contents" }}>
             {(i === 0 || day(shown[i - 1].createdAt) !== day(m.createdAt)) && <span className={s.day}>{day(m.createdAt)}</span>}
-            <div className={m.senderId === me ? `${s.msg} ${s.mine}` : s.msg} onClick={() => !m.deleted && setPicked(picked?.id === m.id ? null : m)}>
+            <div className={m.senderId === me ? `${s.msg} ${s.mine}` : s.msg} onPointerDown={e => !m.deleted && messagePointerDown(e, m)} onPointerMove={messagePointerMove} onPointerUp={e => messagePointerUp(e, m)} onPointerCancel={() => { if (gesture.current?.timer !== null && gesture.current?.timer !== undefined) window.clearTimeout(gesture.current.timer); gesture.current = null; }} onContextMenu={e => { e.preventDefault(); if (!m.deleted) setPicked(m); }} onClick={() => !m.deleted && messageClick(m)}>
               {m.replyText && <span className={s.quote}>{m.replyText}</span>}
               {m.deleted ? <em>🚫 Message deleted</em> : m.text}
               <span className={s.time}>{m.edited && !m.deleted ? "edited " : ""}{clock(m.createdAt)} {m.senderId === me && <span className={m.read ? s.read : undefined}>{m.read ? "✓✓" : "✓"}</span>} {m.reactions.join("")}</span>

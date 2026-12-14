@@ -44,3 +44,24 @@
 .empty{width:min(calc(100% - 40px),700px);align-self:center;text-align:center;color:#9ba6b9;padding:26px 18px;border:1px dashed rgba(193,198,215,.18);border-radius:15px;font-size:12px;line-height:1.6}
 @media(min-width:900px){.app{min-height:100svh}.bar{padding-left:34px;padding-right:34px}.list{padding-top:14px}.row{padding:15px 14px}.feed{padding-top:28px}}
 @media(max-width:600px){.app{width:100%;border:0;min-height:100svh}.bar{padding:11px 12px;min-height:62px;gap:8px}.bar h1{font-size:18px}.logo{width:32px;height:32px}.icon{min-width:34px;min-height:34px}.search{width:calc(100% - 28px);margin:15px auto 8px}.tabs{width:calc(100% - 28px)}.list{padding:4px 9px 20px}.row{gap:11px;padding:12px 8px}.avatar{width:42px;height:42px;flex-basis:42px}.profile{width:calc(100% - 30px);padding:24px 0 34px}.feed{padding:14px 11px;max-height:calc(100svh - 150px)}.msg{max-width:88%;font-size:12px;padding:10px 12px}.compose{padding:9px 10px calc(9px + env(safe-area-inset-bottom,0px));gap:6px}.compose input{padding:12px 14px}.send{width:41px;height:41px;flex-basis:41px}.tools{padding:9px 10px}.tools button{padding:7px 10px}}
+
+/* CRYO chat polish */
+.msg{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;animation:cryo-message-in .22s cubic-bezier(.2,.75,.25,1) both;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+.msg:active{transform:scale(.985)}
+.msg:focus-visible,.icon:focus-visible,.send:focus-visible,.tools button:focus-visible,.nav button:focus-visible{outline:2px solid #83bcff;outline-offset:3px}
+@keyframes cryo-message-in{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.compose .icon{width:42px;height:42px;flex:0 0 42px;border:1px solid rgba(193,198,215,.12);background:linear-gradient(145deg,#202b42,#141b2b);box-shadow:0 4px 14px rgba(0,0,0,.18);font-size:20px}
+.send{display:grid;place-items:center;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;background:linear-gradient(145deg,#1687ff,#0756b7);box-shadow:0 7px 18px rgba(0,113,232,.28),inset 0 1px 0 rgba(255,255,255,.2)}
+.send:not(:disabled):active{transform:scale(.92)}
+.send:disabled{filter:saturate(.55);box-shadow:none}
+.tools{animation:cryo-tools-in .16s ease-out both}
+@keyframes cryo-tools-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.tools button{transition:transform .15s ease,background .15s ease,border-color .15s ease}
+.tools button:active,.nav button:active,.tabs button:active{transform:scale(.96)}
+.row:active{background:#202a3d}
+.feed{overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#34445f transparent;overflow-anchor:auto}
+.feed::-webkit-scrollbar,.list::-webkit-scrollbar{width:5px}
+.feed::-webkit-scrollbar-thumb,.list::-webkit-scrollbar-thumb{background:#34445f;border-radius:99px}
+.nav button{min-height:44px}
+@media(hover:hover){.msg:hover{box-shadow:0 5px 18px rgba(0,0,0,.12)}}
+@media(prefers-reduced-motion:reduce){.msg,.tools{animation:none!important;transition:none!important}.feed{scroll-behavior:auto}}
