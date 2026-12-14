@@ -65,3 +65,11 @@
 .nav button{min-height:44px}
 @media(hover:hover){.msg:hover{box-shadow:0 5px 18px rgba(0,0,0,.12)}}
 @media(prefers-reduced-motion:reduce){.msg,.tools{animation:none!important;transition:none!important}.feed{scroll-behavior:auto}}
+
+/* Finger-tracking swipe feedback */
+.msg{will-change:transform;overflow:visible;--swipe-progress:0}
+.msg[data-swipe="reply"]::before,.msg[data-swipe="actions"]::after{position:absolute;top:50%;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-size:17px;font-weight:700;color:#eaf4ff;background:linear-gradient(145deg,#1c8cff,#0758b7);box-shadow:0 5px 16px rgba(0,115,255,.32);opacity:var(--swipe-progress);transform:translateY(-50%) scale(calc(.55 + var(--swipe-progress)*.45));transition:opacity .05s linear;pointer-events:none}
+.msg[data-swipe="reply"]::before{content:"↩";left:-39px}
+.msg[data-swipe="actions"]::after{content:"⋯";right:-39px;background:linear-gradient(145deg,#35445f,#202b40);box-shadow:0 5px 16px rgba(0,0,0,.28)}
+.msg[data-swipe="reply"],.msg[data-swipe="actions"]{filter:brightness(1.08)}
+@media(prefers-reduced-motion:reduce){.msg[data-swipe="reply"],.msg[data-swipe="actions"]{filter:none}}
