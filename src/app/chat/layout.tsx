@@ -1,5 +1,10 @@
-import KeyReset from "@/components/key-reset";
+import Chrome from "./chrome";
 
-export default function ChatLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}<KeyReset /></>;
+export default function ChatLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <>
+      {children}
+      <Chrome />
+    </>
+  );
 }

@@ -1,0 +1,28 @@
+/* Chat list styled after the CRYO mockup. Scoped to the screen whose header holds the logo. */
+main[class]:has(> header > img) { background: radial-gradient(120% 60% at 100% 0, #0b2a66 0, transparent 55%), #050a17; }
+main[class]:has(> header > img) > header { background: transparent; border: 0; min-height: 84px; }
+main[class]:has(> header > img) > header > img { width: 52px; height: 52px; border-radius: 50%; border: 2px solid #1d6bff; padding: 6px; background: #0b1630; }
+main[class]:has(> header > img) > header > h1 { text-align: center; margin-right: 65px; font: 700 34px "Space Grotesk", sans-serif; letter-spacing: .04em; background: linear-gradient(90deg, #fff 24%, #22a7ff 24% 48%, #fff 48%) center / 3.4em 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+main[class]:has(> header > img) > input { border-radius: 999px; background: #0d1730; border-color: #1b2a4d; margin-top: 4px; }
+main[class]:has(> header > img) > input + div { display: flex; gap: 8px; background: transparent; border: 0; border-bottom: 1px solid #16213d; border-radius: 0; padding: 0 0 12px; margin-bottom: 0; }
+main[class]:has(> header > img) > input + div > button { padding: 12px 26px; font-size: 14px; }
+
+main[class]:has(> header > img) > input + div + div { padding: 0 14px 20px; }
+main[class]:has(> header > img) > input + div + div > button { margin: 0; padding: 15px 4px; border: 0; border-radius: 0; gap: 16px; position: relative; }
+main[class]:has(> header > img) > input + div + div > button::after { content: ""; position: absolute; left: 76px; right: 0; bottom: 0; height: 1px; background: #16213d; }
+main[class]:has(> header > img) > input + div + div > button > span:first-child { width: 58px; height: 58px; flex-basis: 58px; border-radius: 50%; font-size: 22px; background: radial-gradient(circle at 50% 30%, #17408f, #0a1b45); color: #35b4ff; }
+main[class]:has(> header > img) > input + div + div strong { font-size: 17px; color: #fff; }
+main[class]:has(> header > img) > input + div + div small { font-size: 14px; color: #8d9cc4; margin-top: 6px; }
+main[class]:has(> header > img) > input + div + div > button > span:last-child:not(:nth-child(2)) { font: 12px Geist, sans-serif; color: #8d9cc4; }
+main[class]:has(> header > img) > input + div + div span span { min-width: 25px; height: 25px; background: #0a66ff; }
+
+main[class]:has(> header > img) > nav { background: #060b1a; border-top-color: #16213d; }
+main[class]:has(> header > img) > nav > button { font-size: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; background: transparent; color: #7585b0; padding: 6px; }
+main[class]:has(> header > img) > nav > button::before { content: ""; width: 27px; height: 27px; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+main[class]:has(> header > img) > nav > button::after { font-size: 12px; }
+main[class]:has(> header > img) > nav > button:first-child { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3C6.5 3 2 6.8 2 11.5c0 2.3 1 4.3 2.8 5.8L4 21l4.3-2c1.2.4 2.4.5 3.7.5 5.5 0 10-3.6 10-8S17.500 3 12 3z'/%3E%3C/svg%3E"); }
+main[class]:has(> header > img) > nav > button:first-child::after { content: "Chats"; }
+main[class]:has(> header > img) > nav > button:last-child { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7' r='4.500'/%3E%3Cpath d='M3 22c0-5 4-8 9-8s9 3 9 8z'/%3E%3C/svg%3E"); }
+main[class]:has(> header > img) > nav > button:last-child::after { content: "Profile"; }
+main[class]:has(> header > img) > nav > button[class*="on"] { color: #18b4ff; background: transparent; }
