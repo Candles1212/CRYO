@@ -1,0 +1,105 @@
+CRYO — IMPROVEMENT ROADMAP
+Excluding Calls and Communities
+
+GOAL
+Make CRYO a premium, simple, reliable, WhatsApp-like messaging app with smooth interactions and a polished mobile-first experience.
+
+PHASE 1 — SMOOTHNESS & GESTURES
+1. Add WhatsApp-style swipe-to-reply with a visible, fluid animation.
+2. Smoothly animate sending and receiving messages.
+3. Add polished chat open/close and navigation transitions.
+4. Add long-press message actions.
+5. Add subtle haptic feedback where supported.
+6. Improve message scrolling and keep the latest message in view when appropriate.
+7. Add skeleton loading states instead of sudden blank screens.
+8. Ensure gestures do not interfere with normal scrolling, tapping, or text selection.
+
+PHASE 2 — CHAT EXPERIENCE
+1. Polish incoming and outgoing message bubbles.
+2. Improve message spacing, timestamps, and visual hierarchy.
+3. Add sent, delivered, and read indicators where supported by the backend.
+4. Add reply-to-message support and a clear reply preview.
+5. Add message reactions.
+6. Add edit and delete message options, with clear rules and feedback.
+7. Add date separators between messages from different days.
+8. Add a scroll-to-latest button when the user is viewing older messages.
+9. Add an unread-messages divider.
+10. Design a helpful empty-chat state.
+
+PHASE 3 — CHAT LIST & DISCOVERY
+1. Show a clear latest-message preview.
+2. Show unread-message badges.
+3. Add chat search.
+4. Add useful chat sorting.
+5. Add swipe actions for common chat-list tasks.
+6. Add a contact/profile preview when opening a conversation.
+7. Show online or last-seen status only when supported and consistent with privacy settings.
+8. Keep chat lists updated reliably without unnecessary refreshes.
+
+PHASE 4 — MESSAGE COMPOSER
+1. Polish the rounded message input.
+2. Add a smooth send-button animation.
+3. Support an expandable multi-line message field.
+4. Add an emoji picker.
+5. Show reply or edit context above the composer.
+6. Improve keyboard behavior, including focus, resizing, and keeping the composer visible.
+7. Prevent accidental duplicate sends.
+
+PHASE 5 — PROFILE & SETTINGS
+1. Add profile-picture support.
+2. Allow users to edit their username and display name, subject to availability and validation.
+3. Add privacy and visibility settings.
+4. Add notification preferences.
+5. Show understandable end-to-end encryption information and key/device status.
+6. Keep account and security actions clear, with confirmation for destructive actions.
+
+PHASE 6 — RELIABILITY & PERFORMANCE
+1. Reduce unnecessary API requests.
+2. Optimize component rendering and avoid avoidable re-renders.
+3. Prevent duplicate messages and duplicate chat entries.
+4. Add reliable reconnect behavior and an offline/connection indicator.
+5. Prevent layout shifts while messages and images load.
+6. Optimize images, icons, and other assets.
+7. Check and fix browser-console errors.
+8. Verify responsive behavior on mobile and desktop.
+9. Handle loading, empty, error, and retry states consistently.
+10. Preserve the existing CSS and app structure when making targeted changes; avoid broad rewrites that could break the UI.
+
+PHASE 7 — VISUAL CONSISTENCY
+1. Use a consistent CRYO blue color palette.
+2. Standardize typography and text hierarchy.
+3. Keep corner radii, spacing, and shadows consistent.
+4. Use consistent icons and button styles.
+5. Refine the dark theme and maintain readable contrast.
+6. Make the layout responsive for phones, tablets, and desktop.
+7. Add subtle micro-interactions without making the app feel slow or distracting.
+8. Use the approved CRYO logo consistently across the app.
+
+PHASE 8 — ADVANCED MESSAGING FEATURES
+1. Image sharing.
+2. Document/file sharing.
+3. Voice messages.
+4. Search within a conversation.
+5. Pin or star important messages.
+6. Delete a conversation.
+7. Block and unblock users.
+8. Add appropriate upload progress, failure, and retry states for shared media.
+
+RECOMMENDED IMPLEMENTATION ORDER
+1. Phase 1 — Smoothness & gestures.
+2. Phase 2 — Chat experience.
+3. Phase 3 — Chat list & discovery.
+4. Phase 4 — Message composer.
+5. Phase 5 — Profile & settings.
+6. Phase 6 — Reliability & performance.
+7. Phase 7 — Visual consistency.
+8. Phase 8 — Advanced messaging features.
+
+IMPORTANT PROJECT RULES
+- Do not add Calls or Communities.
+- Keep CRYO focused on private messaging.
+- Keep Supabase responsible for authentication and MongoDB responsible for app data/storage.
+- Do not weaken authentication, encryption, or account security to make testing easier.
+- Implement changes incrementally and preserve working styles and functionality.
+- Verify the production deployment before describing a change as live.
+- Prioritize security, reliability, accessibility, and smooth performance over adding features quickly.
