@@ -11,7 +11,7 @@ import android.webkit.WebViewClient
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
-    private val appHost = "cryo-git-main-hosting-bee2.vercel.app"
+    private val appHost = "cryo-eosin.vercel.app"
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
