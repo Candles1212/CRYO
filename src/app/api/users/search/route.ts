@@ -28,7 +28,7 @@ export async function GET(request: Request) {
         authUserId: { $ne: user.id },
         suspended: { $ne: true },
       },
-      { projection: { _id: 0, authUserId: 1, username: 1, displayName: 1, avatarDataUrl: 1 } },
+      { projection: { _id: 0, authUserId: 1, username: 1, displayName: 1 } },
     ).limit(15).toArray();
 
     const saved = await db.collection("contact_names").find({ ownerId: user.id }).toArray();
