@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import NotificationSettings from "@/components/notification-settings";
 import { createClient } from "@/lib/supabase/client";
+import { resetMyEncryptionKey } from "@/components/key-reset";
+import { reportDeviceEncryptionTest } from "@/lib/device-test";
 import s from "./chat.module.css";
 import { decryptMessage, encryptMessage, ensureIdentity, getKeyFingerprint, getPublicIdentity, getPublicIdentityIfRegistered, isPeerFingerprintTrusted, trustPeerFingerprint, runEncryptionSelfTest, type EncryptedPayload } from "@/lib/e2ee";
 
@@ -196,7 +198,7 @@ export default function Chat() {
     return () => window.clearInterval(timer);
   }, [load]);
   useEffect(() => { end.current?.scrollIntoView(); }, [messages.length]);
-  useEffect(() => { api("/api/profile").then(async d => { setMy(d.profile); if (d.profile?.authUserId) { setMe(d.profile.authUserId); const identity = await ensureIdentity(d.profile.authUserId); setMyFingerprint(await getKeyFingerprint(identity.publicKey)); } }).catch(show); }, []);
+  useEffect(() => { api("/api/profile").then(async d => { setMy(d.profile); if (d.profile?.authUserId) { setMe(d.profile.authUserId); const identity = await ensureIdentity(d.profile.authUserId); const fingerprint = await getKeyFingerprint(identity.publicKey); setMyFingerprint(fingerprint); reportDeviceEncryptionTest(fingerprint); } }).catch(show); }, []);
 
   function search(value: string) {
     setQuery(value);
@@ -265,6 +267,13 @@ export default function Chat() {
     } catch (e) { show(e); }
   }
 
+  async function resetOwnKey() {
+    if (!my) return;
+    if (!window.confirm("Reset your encryption key? Older messages will not be readable on this device, and your other devices will need a reset too.")) return;
+    setCryptoTest("Resetting encryption key…");
+    try { await resetMyEncryptionKey(my.authUserId); window.location.reload(); } catch (e) { setCryptoTest(e instanceof Error ? e.message : "Key reset failed."); }
+  }
+
   async function signOut() {
     await createClient().auth.signOut();
     window.location.href = "/";
@@ -293,8 +302,11 @@ export default function Chat() {
             <section className="profile-card profile-security-card">
               <div className="profile-card-title"><span className="profile-card-icon">⌑</span><div><strong>End-to-end encryption</strong><small>Your private identity is stored on this device.</small></div><span className="profile-active">ACTIVE</span></div>
               <div className="profile-key"><small>YOUR DEVICE KEY FINGERPRINT</small><code>{myFingerprint ? (myFingerprint.match(/.{1,4}/g)?.join(" ") || myFingerprint) : "Preparing device identity…"}</code></div>
-              <button className="small-action" onClick={async () => { setCryptoTest("Testing encryption on this device…"); try { await runEncryptionSelfTest(); setCryptoTest("Encryption self-test passed on this device."); } catch (e) { setCryptoTest(e instanceof Error ? e.message : "Encryption test failed."); } }}>◇ Verify device encryption</button>
-              {cryptoTest && <p className="profile-feedback" role="status">{cryptoTest}</p>}
+              {my?.role === "admin" && <>
+                <button className="small-action" onClick={async () => { setCryptoTest("Testing encryption on this device…"); try { await runEncryptionSelfTest(); setCryptoTest("Encryption self-test passed on this device."); } catch (e) { setCryptoTest(e instanceof Error ? e.message : "Encryption test failed."); } }}>◇ Verify device encryption</button>
+                <button className="small-action" onClick={resetOwnKey}>↻ Reset my encryption key</button>
+                {cryptoTest && <p className="profile-feedback" role="status">{cryptoTest}</p>}
+              </>}
             </section>
 
             <section className="profile-card profile-preferences">
