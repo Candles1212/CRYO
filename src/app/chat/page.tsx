@@ -365,10 +365,10 @@ export default function Chat() {
         {avatar(peer)}
         <span className={s.who} onClick={rename} title="Save a name"><strong>{label(peer)} ✏️</strong><small>{peer.nickname ? `@${peer.username} ` : ""}{seen}</small></span>
         <button className={s.icon} onClick={reportPeer} aria-label="Report member" title="Report member">⚑</button>
-        <button className={s.icon} onClick={() => setShowVerification(!showVerification)} aria-label="Verify encryption keys">🔐</button>
+        {my?.role === "admin" && <button className={s.icon} onClick={() => setShowVerification(!showVerification)} aria-label="Verify encryption keys">🔐</button>}
         <button className={s.icon} onClick={() => setFind(find === null ? "" : null)}>🔍</button>
       </header>
-      {showVerification && <div className={s.tools} style={{ display: "block", overflowWrap: "anywhere" }}>
+      {showVerification && my?.role === "admin" && <div className={s.tools} style={{ display: "block", overflowWrap: "anywhere" }}>
         <strong>Encryption safety numbers</strong>
         <p>Compare these codes with {peer.username} using a separate trusted channel. If they do not match on both devices, do not send sensitive messages.</p>
         <p><strong>{peerVerified ? "✓ This device trusts the current peer fingerprint" : "Not verified on this device"}</strong></p>
