@@ -17,17 +17,25 @@ async function session() {
   return { user, db, isAdmin: (user.email || "").trim().toLowerCase() === ADMIN_EMAIL };
 }
 
-/** A member's own device reports whether its encryption self-test passed (pass/fail only, no key material). */
+/** A member's own device reports pass/fail only; reports must match its currently registered public key. */
 export async function POST(request: Request) {
   try {
     const ctx = await session();
     if (!ctx) return fail("Active member sign-in required.", 403);
     const body = await request.json().catch(() => null);
     const deviceId = typeof body?.deviceId === "string" ? body.deviceId : "";
-    if (!/^[A-Za-z0-9-]{8,64}$/.test(deviceId) || typeof body?.passed !== "boolean") return fail("Invalid device report.", 400);
+    const keyId = typeof body?.keyId === "string" ? body.keyId : "";
+    if (!/^[A-Za-z0-9-]{8,64}$/.test(deviceId) || typeof body?.passed !== "boolean" || !/^[A-Za-z0-9_-]{43}$/.test(keyId)) {
+      return fail("Invalid device report.", 400);
+    }
+    const currentKey = await ctx.db.collection("e2ee_keys").findOne(
+      { userId: ctx.user.id },
+      { projection: { _id: 0, keyId: 1 } },
+    );
+    if (!currentKey || currentKey.keyId !== keyId) return fail("Device test does not match the current encryption key.", 409);
+
     const label = typeof body.label === "string" ? body.label.slice(0, 80) : "Unknown device";
     const detail = body.passed ? "" : (typeof body.error === "string" ? body.error.slice(0, 120) : "");
-    const keyId = typeof body.keyId === "string" ? body.keyId.slice(0, 64) : "";
     const tests = ctx.db.collection("e2ee_device_tests");
     await tests.createIndex({ userId: 1, deviceId: 1 }, { unique: true });
     await tests.updateOne(
