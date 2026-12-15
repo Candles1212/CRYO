@@ -328,7 +328,7 @@ export default function Chat() {
     const list = searching ? found : recent.filter(p => !onlyUnread || status.unread[p.authUserId]);
     return (
       <main className={s.app}>
-        <header className={s.bar}><img className={s.logo} src="/favicon.svg" alt="" /><h1>CRYO</h1><button className={s.homeAvatar} onClick={() => { setProfileUsername(my?.username || ""); setProfilePhoto(null); setError(""); setShowProfileSetup(true); }} aria-label="Set up profile" title="Profile setup">{my ? avatar(my) : "👤"}</button></header>
+        <header className={s.bar}><img className={s.logo} src="/favicon.svg" alt="CRYO" /><button className={s.homeAvatar} onClick={() => { setProfileUsername(my?.username || ""); setProfilePhoto(null); setError(""); setShowProfileSetup(true); }} aria-label="Set up profile" title="Profile setup">{my ? avatar(my) : "👤"}</button></header>
         {showProfileSetup ? (
           <div className={s.profile}>
             <div className="profile-heading">
@@ -402,10 +402,10 @@ export default function Chat() {
           </>
         )}
         {error && <p className={s.empty}>{error}</p>}
-        <nav className={s.nav}>
+        {!showProfileSetup && <nav className={s.nav}>
           <button className={tab === "chats" ? s.on : undefined} onClick={() => setTab("chats")}>💬 Chats</button>
           <button className={tab === "profile" ? s.on : undefined} onClick={() => setTab("profile")}>👤 Profile</button>
-        </nav>
+        </nav>}
       </main>
     );
   }
