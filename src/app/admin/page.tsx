@@ -6,12 +6,13 @@ import {
   LayoutDashboard, LockKeyhole, MessageSquare, RefreshCw, Search, ShieldCheck,
   Users, XCircle, Trash2,
 } from "lucide-react";
+import AdminDevices from "@/components/admin-devices";
 
 type Member = { authUserId: string; username: string; email?: string; role?: string; suspended?: boolean; createdAt?: string };
 type Stats = { totalMembers: number; activeMembers: number; suspendedMembers: number; totalMessages: number; encryptionIdentities: number; membersWithoutEncryption: number; pushDevices: number; openReports: number; totalReports: number };
 type ActivityItem = { actor?: string; action?: string; target?: string; details?: string; createdAt?: string };
 type Overview = { stats: Stats; services: { mongodb: string; supabase: string; push: string }; recentActivity: ActivityItem[]; generatedAt: string };
-type Section = "overview" | "members" | "messages" | "security" | "reports" | "notifications" | "system" | "activity";
+type Section = "overview" | "members" | "messages" | "security" | "devices" | "reports" | "notifications" | "system" | "activity";
 type ReportItem = { id: string; reason: string; details: string; status: string; createdAt?: string; reporter: string; reportedUserId: string; reportedUsername: string };
 
 const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
@@ -19,6 +20,7 @@ const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "members", label: "Members", icon: Users },
   { id: "messages", label: "Chat statistics", icon: MessageSquare },
   { id: "security", label: "Security center", icon: ShieldCheck },
+  { id: "devices", label: "Device encryption", icon: Fingerprint },
   { id: "reports", label: "Reports & moderation", icon: CircleAlert },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "system", label: "System & settings", icon: Database },
@@ -233,6 +235,8 @@ export default function Admin() {
             <div className="cryo-stat-grid"><Stat icon={<Fingerprint />} label="Registered identities" value={number(stats?.encryptionIdentities)} detail="Public-key records" /><Stat icon={<CircleAlert />} label="Not enrolled" value={number(stats?.membersWithoutEncryption)} detail="Active accounts without a key" /><Stat icon={<ShieldCheck />} label="Suspended accounts" value={number(stats?.suspendedMembers)} detail="Blocked at API profile checks" /><Stat icon={<LockKeyhole />} label="Push subscriptions" value={number(stats?.pushDevices)} detail="Device endpoints stored" /></div>
             <Panel title="Security notes" subtitle="Current system constraints"><ul className="cryo-notes"><li>Public encryption identities are stored server-side; private keys remain on users’ devices.</li><li>Peer fingerprint trust is local to each device and cannot be centrally verified.</li><li>Key recovery, rotation and multi-device synchronization are not yet available.</li><li>Suspended members are blocked by authenticated application APIs.</li></ul></Panel>
           </div>}
+
+          {section === "devices" && <AdminDevices members={members} />}
 
           {section === "reports" && <div className="cryo-content">
             <div className="cryo-section-intro"><h2>Reports & moderation</h2><p>Review member-submitted reports. Status changes are recorded in the admin audit log.</p></div>
