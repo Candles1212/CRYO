@@ -3,7 +3,7 @@ import { runEncryptionSelfTest } from "@/lib/e2ee";
 function deviceLabel() {
   const ua = navigator.userAgent;
   const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : /Windows/i.test(ua) ? "Windows" : /Mac OS X/i.test(ua) ? "Mac" : /Linux/i.test(ua) ? "Linux" : "Unknown OS";
-  const app = /; wv\\)/.test(ua) ? "CRYO app" : /Edg\\//.test(ua) ? "Edge" : /Firefox\\//.test(ua) ? "Firefox" : /Chrome\\//.test(ua) ? "Chrome" : /Safari\\//.test(ua) ? "Safari" : "Browser";
+  const app = ua.includes("; wv)") ? "CRYO app" : ua.includes("Edg/") ? "Edge" : ua.includes("Firefox/") ? "Firefox" : ua.includes("Chrome/") ? "Chrome" : ua.includes("Safari/") ? "Safari" : "Browser";
   return `${os} · ${app}`;
 }
 
@@ -28,8 +28,8 @@ export async function reportDeviceEncryptionTest(keyId: string): Promise<boolean
       }
     }
 
-    // Do not return early for a cached result: an admin reset may have cleared
-    // the server record while this browser still has a valid same-key result.
+    // A reset can clear MongoDB's report while this browser retains a recent
+    // same-key result. Always resubmit the result so both views stay in sync.
     const response = await fetch("/api/keys/device-test", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
