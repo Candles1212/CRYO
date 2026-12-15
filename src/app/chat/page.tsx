@@ -7,7 +7,7 @@ import { reportDeviceEncryptionTest } from "@/lib/device-test";
 import s from "./chat.module.css";
 import { decryptMessage, encryptMessage, ensureIdentity, getKeyFingerprint, getPublicIdentity, getPublicIdentityIfRegistered, isPeerFingerprintTrusted, trustPeerFingerprint, runEncryptionSelfTest, type EncryptedPayload } from "@/lib/e2ee";
 
-type Person = { authUserId: string; username: string; nickname?: string; encrypted?: EncryptedPayload | null; lastSenderId?: string; lastMessage?: string; lastMessageAt?: string };
+type Person = { authUserId: string; username: string; nickname?: string; avatarDataUrl?: string | null; encrypted?: EncryptedPayload | null; lastSenderId?: string; lastMessage?: string; lastMessageAt?: string };
 type Msg = { id: string; senderId: string; text: string; encrypted?: EncryptedPayload | null; replyTo?: string; createdAt: string; read: boolean; edited: boolean; deleted: boolean; replyText: string; reactions: string[] };
 type Status = { unread: Record<string, number>; online: boolean; lastSeen: string | null; typing: boolean };
 
@@ -45,7 +45,12 @@ export default function Chat() {
   const [peerVerified, setPeerVerified] = useState(false);
   const [tab, setTab] = useState<"chats" | "profile">("chats");
   const [onlyUnread, setOnlyUnread] = useState(false);
-  const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string } | null>(null);
+  const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string; avatarDataUrl?: string | null } | null>(null);
+  const [showProfileSetup, setShowProfileSetup] = useState(false);
+  const [profileUsername, setProfileUsername] = useState("");
+  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
   const [myFingerprint, setMyFingerprint] = useState("");
   const [deviceVerified, setDeviceVerified] = useState<boolean | null>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -270,25 +275,85 @@ export default function Chat() {
     window.location.href = "/";
   }
 
-  const avatar = (p: { username: string; nickname?: string }) => <span className={s.avatar}>{(p.nickname || p.username).slice(0, 1).toUpperCase()}</span>;
+  const avatar = (p: { username: string; nickname?: string; avatarDataUrl?: string | null }) => <span className={s.avatar}>{p.avatarDataUrl ? <img src={p.avatarDataUrl} alt="" /> : (p.nickname || p.username).slice(0, 1).toUpperCase()}</span>;
+
+  async function chooseProfilePhoto(file?: File) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setError("Choose an image file.");
+    if (file.size > 8 * 1024 * 1024) return setError("Choose an image smaller than 8 MB.");
+    try {
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read that image."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("That image could not be opened."));
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const scale = Math.min(1, 320 / Math.max(img.width, img.height));
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return reject(new Error("Image processing is unavailable."));
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.78));
+          };
+          img.src = String(reader.result);
+        };
+        reader.readAsDataURL(file);
+      });
+      if (data.length > 450000) throw new Error("This photo is too large. Choose another image.");
+      setProfilePhoto(data);
+      setError("");
+    } catch (e) { show(e); }
+  }
+
+  async function saveProfileSetup() {
+    if (!my) return;
+    setProfileSaving(true);
+    try {
+      const data = await api("/api/profile", "POST", { username: profileUsername, avatarDataUrl: profilePhoto ?? my.avatarDataUrl ?? null });
+      setMy({ ...my, username: data.username, avatarDataUrl: data.avatarDataUrl ?? my.avatarDataUrl ?? null });
+      setRecent(items => items.map(p => p.authUserId === my.authUserId ? { ...p, username: data.username, avatarDataUrl: data.avatarDataUrl ?? p.avatarDataUrl } : p));
+      setFound(items => items.map(p => p.authUserId === my.authUserId ? { ...p, username: data.username, avatarDataUrl: data.avatarDataUrl ?? p.avatarDataUrl } : p));
+      setShowProfileSetup(false);
+      setProfilePhoto(null);
+      setError("Profile updated successfully.");
+    } catch (e) { show(e); }
+    finally { setProfileSaving(false); }
+  }
 
   if (!peer) {
     const searching = query.trim().length >= 2;
     const list = searching ? found : recent.filter(p => !onlyUnread || status.unread[p.authUserId]);
     return (
       <main className={s.app}>
-        <header className={s.bar}><img className={s.logo} src="/favicon.svg" alt="" /><h1>CRYO</h1></header>
-        {tab === "profile" ? (
+        <header className={s.bar}><img className={s.logo} src="/favicon.svg" alt="" /><h1>CRYO</h1><button className={s.homeAvatar} onClick={() => { setProfileUsername(my?.username || ""); setProfilePhoto(null); setError(""); setShowProfileSetup(true); }} aria-label="Set up profile" title="Profile setup">{my ? avatar(my) : "👤"}</button></header>
+        {showProfileSetup ? (
+          <div className={s.profile}>
+            <div className="profile-heading">
+              <span className="profile-eyebrow">YOUR ACCOUNT</span>
+              <h2>Set up your profile</h2>
+              <p>Choose a profile photo and username.</p>
+            </div>
+            <button type="button" className={s.photoPicker} onClick={() => photoInput.current?.click()}>
+              {profilePhoto || my?.avatarDataUrl ? <img src={profilePhoto || my?.avatarDataUrl || ""} alt="Profile preview" /> : <span>{my ? my.username.slice(0,1).toUpperCase() : "👤"}</span>}
+              <small>Change profile photo</small>
+            </button>
+            <input ref={photoInput} type="file" accept="image/*" hidden onChange={e => chooseProfilePhoto(e.target.files?.[0])} />
+            <label className={s.profileLabel}>Username</label>
+            <input className={s.profileInput} value={profileUsername} onChange={e => setProfileUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0,20))} placeholder="your_username" maxLength={20} />
+            <small className={s.profileHint}>3–20 characters · letters, numbers and underscore</small>
+            <button className={s.profileSave} onClick={saveProfileSetup} disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"}</button>
+            <button className={s.profileCancel} onClick={() => { setShowProfileSetup(false); setProfilePhoto(null); }}>Cancel</button>
+          </div>
+        ) : tab === "profile" ? (
           <div className={s.profile}>
             <div className="profile-heading">
               <span className="profile-eyebrow">YOUR ACCOUNT</span>
               <h2>Profile &amp; Security</h2>
               <p>Manage your identity, device encryption and private alerts.</p>
             </div>
-
-            <section className="profile-card profile-identity">
-              {my && <>{avatar(my)}<div className="profile-identity-copy"><strong>@{my.username}</strong><small>{my.email}</small><span><i /> Account active</span></div></>}
-            </section>
 
             <section className="profile-card profile-security-card">
               <div className="profile-card-title"><span className="profile-card-icon">⌑</span><div><strong>End-to-end encryption</strong><small>Your private identity is stored on this device.</small></div><span className="profile-active">ACTIVE</span></div>

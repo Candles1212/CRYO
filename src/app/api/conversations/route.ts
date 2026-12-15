@@ -19,14 +19,14 @@ export async function GET() {
       { $limit: 100 }
     ]).toArray();
     const ids = latest.map(x => x._id);
-    const people = await db.collection("users").find({ authUserId: { $in: ids }, suspended: { $ne: true } }, { projection: { _id: 0, authUserId: 1, username: 1, displayName: 1 } }).toArray();
+    const people = await db.collection("users").find({ authUserId: { $in: ids }, suspended: { $ne: true } }, { projection: { _id: 0, authUserId: 1, username: 1, displayName: 1, avatarDataUrl: 1 } }).toArray();
     const byId = new Map(people.map(p => [p.authUserId, p]));
     const saved = await db.collection("contact_names").find({ ownerId: user.id }).toArray();
     const names = new Map(saved.map(n => [n.peerId, n.name]));
     const conversations = latest.flatMap(x => {
       const person = byId.get(x._id);
       if (!person) return [];
-      return [{ authUserId: person.authUserId, username: person.username, displayName: person.displayName, nickname: names.get(person.authUserId), lastMessage: x.message.deleted ? "Message deleted" : x.message.text, encrypted: x.message.deleted ? null : x.message.encrypted, lastMessageAt: x.message.createdAt, lastSenderId: x.message.senderId }];
+      return [{ authUserId: person.authUserId, username: person.username, displayName: person.displayName, avatarDataUrl: person.avatarDataUrl || null, nickname: names.get(person.authUserId), lastMessage: x.message.deleted ? "Message deleted" : x.message.text, encrypted: x.message.deleted ? null : x.message.encrypted, lastMessageAt: x.message.createdAt, lastSenderId: x.message.senderId }];
     });
     return NextResponse.json({ me: user.id, conversations });
   } catch {

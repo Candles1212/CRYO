@@ -39,7 +39,7 @@ export async function GET() {
       { $set: { email: user.email!.toLowerCase(), role, updatedAt: new Date() }, $setOnInsert: { authUserId: user.id, username: newUsername, usernameLower: newUsername, displayName: newUsername, suspended: false, createdAt: new Date() } },
       { upsert: true }
     );
-    const profile = await db.collection("users").findOne({ authUserId: user.id }, { projection: { _id: 0 } });
+    const profile = await db.collection("users").findOne({ authUserId: user.id }, { projection: { _id: 0, authUserId: 1, username: 1, email: 1, role: 1, avatarDataUrl: 1, suspended: 1 } });
     if (profile && !profile.usernameLower && profile.username) await db.collection("users").updateOne({ authUserId: user.id }, { $set: { usernameLower: String(profile.username).toLowerCase() } });
     if (profile?.suspended) return NextResponse.json({ error: "This account has been suspended by the administrator." }, { status: 403 });
     return NextResponse.json({ profile: { ...profile, role } });
@@ -56,6 +56,10 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => null);
     const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";
     if (!/^[a-z0-9_]{3,20}$/.test(username)) return NextResponse.json({ error: "Username must be 3–20 characters: letters, numbers or underscore." }, { status: 400 });
+    const avatarDataUrl = body?.avatarDataUrl;
+    if (avatarDataUrl !== undefined && avatarDataUrl !== null && (typeof avatarDataUrl !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatarDataUrl) || avatarDataUrl.length > 450000)) {
+      return NextResponse.json({ error: "Profile photo must be a JPG, PNG or WebP image under 300 KB." }, { status: 400 });
+    }
     const db = await getDatabase();
     const users = db.collection("users");
     await users.createIndex({ usernameLower: 1 }, { unique: true });
@@ -63,14 +67,14 @@ export async function POST(request: Request) {
     try {
       await users.updateOne(
         { authUserId: user.id },
-        { $set: { username, usernameLower: username, displayName: username, email: user.email!.toLowerCase(), role, updatedAt: new Date() }, $setOnInsert: { authUserId: user.id, suspended: false, createdAt: new Date() } },
+        { $set: { username, usernameLower: username, displayName: username, email: user.email!.toLowerCase(), role, updatedAt: new Date(), ...(avatarDataUrl !== undefined ? { avatarDataUrl: avatarDataUrl || null } : {}) }, $setOnInsert: { authUserId: user.id, suspended: false, createdAt: new Date() } },
         { upsert: true }
       );
     } catch (e) {
       if (e && typeof e === "object" && "code" in e && e.code === 11000) return NextResponse.json({ error: "That username is already taken." }, { status: 409 });
       throw e;
     }
-    return NextResponse.json({ ok: true, username, role });
+    return NextResponse.json({ ok: true, username, role, avatarDataUrl: avatarDataUrl === undefined ? undefined : avatarDataUrl });
   } catch (error) {
     logDatabaseError("profile POST", error);
     return NextResponse.json({ error: "Could not save your profile because the database connection failed." }, { status: 503 });

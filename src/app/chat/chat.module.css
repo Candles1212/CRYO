@@ -65,3 +65,19 @@
 .nav button{min-height:44px}
 @media(hover:hover){.msg:hover{box-shadow:0 5px 18px rgba(0,0,0,.12)}}
 @media(prefers-reduced-motion:reduce){.msg,.tools{animation:none!important;transition:none!important}.feed{scroll-behavior:auto}}
+
+.homeAvatar{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;padding:0;border:1px solid rgba(133,181,255,.24);border-radius:50%;background:#1b2940;color:#dceaff;cursor:pointer;overflow:hidden}
+.homeAvatar .avatar{width:100%;height:100%;border-radius:50%;font-size:15px}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.photoPicker{align-self:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0;border:0;background:transparent;color:#bcd6ff;cursor:pointer}
+.photoPicker>img,.photoPicker>span{width:112px;height:112px;border:3px solid rgba(126,182,255,.45);border-radius:50%;object-fit:cover;background:linear-gradient(145deg,#147de4,#254d82);display:grid;place-items:center;color:white;font-size:34px;font-weight:700}
+.photoPicker small{font-size:12px;color:#9fc8ff}
+.profileLabel{margin-top:10px;color:#aebbd0;font-size:12px;font-weight:700}
+.profileInput{width:100%;padding:14px 15px;border:1px solid rgba(193,198,215,.2);border-radius:13px;background:#1c2028;color:#fff;outline:0;font-size:14px}
+.profileInput:focus{border-color:#7eb6ff;box-shadow:0 0 0 3px rgba(0,113,232,.1)}
+.profileHint{color:#8493aa;font-size:11px}
+.profileSave,.profileCancel{width:100%;padding:13px 16px;border-radius:12px;font-size:13px;font-weight:700}
+.profileSave{margin-top:12px;border:1px solid #1687ff;background:linear-gradient(145deg,#1687ff,#0756b7);color:white}
+.profileSave:disabled{opacity:.6}
+.profileCancel{border:1px solid rgba(193,198,215,.14);background:#1c2028;color:#aebbd0}
+@media(max-width:600px){.homeAvatar{width:38px;height:38px;flex-basis:38px}.photoPicker>img,.photoPicker>span{width:100px;height:100px}}
