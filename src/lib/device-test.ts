@@ -8,13 +8,13 @@ function deviceLabel() {
 }
 
 /** Silently runs the encryption self-test on this device and reports pass/fail to the admin dashboard. */
-export async function reportDeviceEncryptionTest(keyId: string) {
+export async function reportDeviceEncryptionTest(keyId: string): Promise<boolean> {
   try {
     let deviceId = localStorage.getItem("cryo-device-id");
     if (!deviceId) { deviceId = crypto.randomUUID(); localStorage.setItem("cryo-device-id", deviceId); }
     const lastOk = Number(localStorage.getItem("cryo-device-test-ok-at") || 0);
     const sameKey = localStorage.getItem("cryo-device-test-key") === keyId;
-    if (sameKey && Date.now() - lastOk < 12 * 60 * 60 * 1000) return;
+    if (sameKey && Date.now() - lastOk < 12 * 60 * 60 * 1000) return true;
     let passed = true;
     let error = "";
     try {
@@ -33,5 +33,8 @@ export async function reportDeviceEncryptionTest(keyId: string) {
       localStorage.setItem("cryo-device-test-ok-at", String(Date.now()));
       localStorage.setItem("cryo-device-test-key", keyId);
     }
-  } catch {}
+    return passed;
+  } catch {
+    return false;
+  }
 }

@@ -47,6 +47,7 @@ export default function Chat() {
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [my, setMy] = useState<{ authUserId: string; username: string; email: string; role: string } | null>(null);
   const [myFingerprint, setMyFingerprint] = useState("");
+  const [deviceVerified, setDeviceVerified] = useState<boolean | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ startX: number; startY: number; timer: number | null; long: boolean; element: HTMLDivElement; indicator: HTMLSpanElement | null; horizontal: boolean } | null>(null);
   const skipClick = useRef(false);
@@ -198,7 +199,7 @@ export default function Chat() {
     return () => window.clearInterval(timer);
   }, [load]);
   useEffect(() => { end.current?.scrollIntoView(); }, [messages.length]);
-  useEffect(() => { api("/api/profile").then(async d => { setMy(d.profile); if (d.profile?.authUserId) { setMe(d.profile.authUserId); const identity = await ensureIdentity(d.profile.authUserId); const fingerprint = await getKeyFingerprint(identity.publicKey); setMyFingerprint(fingerprint); reportDeviceEncryptionTest(fingerprint); } }).catch(show); }, []);
+  useEffect(() => { api("/api/profile").then(async d => { setMy(d.profile); if (d.profile?.authUserId) { setMe(d.profile.authUserId); const identity = await ensureIdentity(d.profile.authUserId); const fingerprint = await getKeyFingerprint(identity.publicKey); setMyFingerprint(fingerprint); reportDeviceEncryptionTest(fingerprint).then(setDeviceVerified); } }).catch(show); }, []);
 
   function search(value: string) {
     setQuery(value);
@@ -301,7 +302,9 @@ export default function Chat() {
 
             <section className="profile-card profile-security-card">
               <div className="profile-card-title"><span className="profile-card-icon">⌑</span><div><strong>End-to-end encryption</strong><small>Your private identity is stored on this device.</small></div><span className="profile-active">ACTIVE</span></div>
-              <div className="profile-key"><small>YOUR DEVICE KEY FINGERPRINT</small><code>{myFingerprint ? (myFingerprint.match(/.{1,4}/g)?.join(" ") || myFingerprint) : "Preparing device identity…"}</code></div>
+              {my?.role === "admin"
+                ? <div className="profile-key"><small>YOUR DEVICE KEY FINGERPRINT</small><code>{myFingerprint ? (myFingerprint.match(/.{1,4}/g)?.join(" ") || myFingerprint) : "Preparing device identity…"}</code></div>
+                : <div className="profile-key"><small>DEVICE ENCRYPTION TEST</small><code>{deviceVerified === null ? "Checking this device…" : deviceVerified ? "✓ Passed" : "Not verified by admin"}</code></div>}
               {my?.role === "admin" && <>
                 <button className="small-action" onClick={async () => { setCryptoTest("Testing encryption on this device…"); try { await runEncryptionSelfTest(); setCryptoTest("Encryption self-test passed on this device."); } catch (e) { setCryptoTest(e instanceof Error ? e.message : "Encryption test failed."); } }}>◇ Verify device encryption</button>
                 <button className="small-action" onClick={resetOwnKey}>↻ Reset my encryption key</button>
