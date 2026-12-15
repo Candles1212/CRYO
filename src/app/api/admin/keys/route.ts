@@ -16,6 +16,7 @@ export async function DELETE(request: Request) {
     if (!userId) return NextResponse.json({ error: "Member is required." }, { status: 400 });
     const db = await getDatabase();
     const result = await db.collection("e2ee_keys").deleteOne({ userId });
+    await db.collection("e2ee_device_tests").deleteMany({ userId });
     await db.collection("admin_activity").insertOne({ actor: user!.email, action: "member.key_reset", target: userId, createdAt: new Date() });
     return NextResponse.json({ removed: result.deletedCount });
   } catch {

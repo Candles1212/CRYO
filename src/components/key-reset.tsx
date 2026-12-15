@@ -16,6 +16,24 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
+/** Admin only (enforced by the server): create a new key on this device and register it. */
+export async function resetMyEncryptionKey(userId: string) {
+  const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]) as CryptoKeyPair;
+  const publicKey = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  const keyId = await getKeyFingerprint(publicKey);
+  const db = await openDb();
+  try {
+    const response = await fetch("/api/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keyId, publicKey, reset: true }) });
+    if (!response.ok) throw new Error((await response.json()).error || "Key reset failed.");
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put({ userId, keyId, publicKey, privateKey: pair.privateKey });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+
 /** Shown only when this browser's private key is missing or out of date. */
 export default function KeyReset() {
   const [userId, setUserId] = useState("");
@@ -42,18 +60,7 @@ export default function KeyReset() {
     if (!window.confirm("Reset your encryption key? Older messages will not be readable on this browser, and your other browsers will need a reset too.")) return;
     setBusy(true); setError("");
     try {
-      const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]) as CryptoKeyPair;
-      const publicKey = await crypto.subtle.exportKey("jwk", pair.publicKey);
-      const keyId = await getKeyFingerprint(publicKey);
-      const db = await openDb();
-      const response = await fetch("/api/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keyId, publicKey, reset: true }) });
-      if (!response.ok) throw new Error((await response.json()).error);
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE, "readwrite");
-        tx.objectStore(STORE).put({ userId, keyId, publicKey, privateKey: pair.privateKey });
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+      await resetMyEncryptionKey(userId);
       window.location.reload();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Reset failed.");
