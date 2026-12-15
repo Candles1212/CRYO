@@ -10,8 +10,7 @@ export default function Home() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [checkingSession, setCheckingSession] = useState(true);
+  const [busy, setBusy] = useState(true);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -23,24 +22,10 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-
-    const checkSession = async () => {
-      try {
-        const { data, error: sessionError } = await createClient().auth.getUser();
-        if (sessionError) throw sessionError;
-        if (data.user) await enter();
-      } catch (cause) {
-        if (active) {
-          setError(cause instanceof Error ? cause.message : "Could not verify your session.");
-        }
-      } finally {
-        if (active) setCheckingSession(false);
-      }
-    };
-
-    void checkSession();
-    return () => { active = false; };
+    createClient().auth.getUser()
+      .then(async ({ data }) => { if (data.user) await enter(); })
+      .catch((cause) => setError(cause instanceof Error ? cause.message : "Could not verify your session."))
+      .finally(() => setBusy(false));
   }, [enter]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -93,18 +78,6 @@ export default function Home() {
   const swap = (next: Mode) => { setMode(next); setError(""); setNotice(""); };
   const title = mode === "signup" ? "Create account" : mode === "reset" ? "Reset password" : "Login";
   const submitLabel = mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Login";
-
-  if (checkingSession) {
-    return (
-      <main className="min-h-screen flex flex-col items-center justify-center gap-5 px-5" style={{ background: "#080d18" }} role="status" aria-live="polite">
-        <img src="/favicon.svg" alt="CRYO" className="h-20 w-20 rounded-2xl" />
-        <div className="flex items-center gap-3 text-sm font-medium" style={{ color: "#c5d5e8" }}>
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-sky-400 border-t-transparent" aria-hidden="true" />
-          <span>Checking session...</span>
-        </div>
-      </main>
-    );
-  }
 
   return (
     <main className="min-h-screen flex items-center justify-center px-5 py-10" style={{ background: "#080d18" }}>
