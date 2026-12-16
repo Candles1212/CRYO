@@ -304,7 +304,7 @@ export default function Admin() {
 
           {section === "security" && <div className="cryo-content">
             <div className="cryo-section-intro"><h2>Security center</h2><p>Monitor encryption enrollment and backend authentication/database availability.</p></div>
-            <div className="cryo-stat-grid"><Stat icon={<Fingerprint />} label="Registered identities" value={number(stats?.encryptionIdentities)} detail="Public-key records" /><Stat icon={<CircleAlert />} label="Not enrolled" value={number(stats?.membersWithoutEncryption)} detail="Active accounts without a key" /><Stat icon={<ShieldCheck />} label="Suspended accounts" value={number(stats?.suspendedMembers)} detail="Blocked at API profile checks" /><Stat icon={<LockKeyhole />} label="Push subscriptions" value={number(stats?.pushDevices)} detail="Device endpoints stored" /></div>
+            
             <Panel title="Device encryption health" subtitle="Device test reports only — no private keys or message contents are exposed"><AdminDevices members={members} /></Panel><Panel title="Security boundaries" subtitle="What the control center can and cannot access"><ul className="cryo-notes"><li>Public encryption identities are stored server-side; private keys remain on users’ devices.</li><li>Peer fingerprint trust is local to each device and cannot be centrally verified.</li><li>Key recovery, rotation and multi-device synchronization are not yet available.</li><li>Suspended members are blocked by authenticated application APIs.</li><li>Admin tools never decrypt or display private conversations.</li></ul></Panel>
           </div>}
 
@@ -334,7 +334,7 @@ export default function Admin() {
 
           {section === "system" && <div className="cryo-content">
             <div className="cryo-section-intro"><h2>System & settings</h2><p>Configuration checks and service availability. Secrets are never displayed in this dashboard.</p></div>
-            <Panel title="Connected services" subtitle="Environment configuration and database reachability">{service("MongoDB", overview.services.mongodb)}{service("Supabase Auth", overview.services.supabase)}{service("Web Push / VAPID", overview.services.push)}</Panel>
+            
             <Panel title="Application configuration" subtitle="Current enforced platform behavior"><div className="cryo-setting-row"><div><strong>Authentication provider</strong><small>Supabase Auth with server-verified user session</small></div><span>Supabase</span></div><div className="cryo-setting-row"><div><strong>Application database</strong><small>MongoDB stores profiles, encrypted messages and metadata</small></div><span>MongoDB</span></div><div className="cryo-setting-row"><div><strong>Admin allowlist</strong><small>Only the configured owner email receives admin access</small></div><span>Owner only</span></div><div className="cryo-setting-row"><div><strong>Message encryption</strong><small>Client-side encryption; admin message reading is unavailable</small></div><span>E2EE</span></div><div className="cryo-setting-row"><div><strong>Calls & groups</strong><small>Not included in this one-to-one messaging app</small></div><span>Disabled</span></div></Panel>
           </div>}
 
