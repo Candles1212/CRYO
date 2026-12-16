@@ -287,7 +287,7 @@ export default function Admin() {
           </div>}
 
           {section === "messages" && <div className="cryo-content">
-            <div className="cryo-section-intro"><h2>Chat & message management</h2><p>Manage chat retention and remove all messages belonging to one selected member. Private message contents remain encrypted and unreadable to admins.</p></div>
+            <div className="cryo-section-intro"><h2>Chat & message management</h2><p>Manage app-wide message retention. Member-specific chat history controls are grouped in Members, alongside each member’s key and account controls.</p></div>
             <Panel title="Automatic message deletion" subtitle="The timer applies to every existing message and every new message. Expiry is based on each message's original send time.">
               <form className="cryo-form" onSubmit={saveRetention}>
                 <label className="cryo-setting-row"><div><strong>Automatic expiry</strong><small>When enabled, messages are permanently removed from MongoDB after the selected period.</small></div><input type="checkbox" checked={retentionEnabled} onChange={(e) => setRetentionEnabled(e.target.checked)} /></label>
