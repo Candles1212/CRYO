@@ -67,6 +67,8 @@ export async function GET(request: Request) {
     if (!peer || peer === ctx.id) return fail("Select a valid member.", 400);
     const peerProfile = await ctx.db.collection("users").findOne({ authUserId: peer, suspended: { $ne: true } });
     if (!peerProfile) return fail("Member not found.", 404);
+    const blocked = await ctx.db.collection("blocked_users").findOne({ $or: [{ ownerId: ctx.id, blockedUserId: peer }, { ownerId: peer, blockedUserId: ctx.id }] });
+    if (blocked) return fail("Messaging is unavailable because one of these accounts has blocked the other.", 403);
 
     const col = ctx.db.collection("messages");
     await col.updateMany(
@@ -108,6 +110,7 @@ export async function POST(request: Request) {
     if (!to || to === ctx.id || !validEncryptedPayload(encrypted)) {
       return fail("A valid encrypted message and recipient are required.", 400);
     }
+    if (await ctx.db.collection("blocked_users").findOne({ $or: [{ ownerId: ctx.id, blockedUserId: to }, { ownerId: to, blockedUserId: ctx.id }] })) return fail("Message not sent. One of these accounts has blocked the other.", 403);
     if (!(await ctx.db.collection("users").findOne({ authUserId: to, suspended: { $ne: true } }))) {
       return fail("Member not found.", 404);
     }
