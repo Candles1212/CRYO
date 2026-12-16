@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import NotificationSettings from "@/components/notification-settings";
 import ProfileScreen from "./profile-screen";
 import { createClient } from "@/lib/supabase/client";
 import { resetMyEncryptionKey } from "@/components/key-reset";
