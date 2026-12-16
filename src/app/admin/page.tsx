@@ -288,7 +288,6 @@ export default function Admin() {
 
           {section === "messages" && <div className="cryo-content">
             <div className="cryo-section-intro"><h2>Chat & message management</h2><p>Manage chat retention and remove all messages belonging to one selected member. Private message contents remain encrypted and unreadable to admins.</p></div>
-            <div className="cryo-stat-grid"><Stat icon={<MessageSquare />} label="Message records" value={number(stats?.totalMessages)} detail="All stored message records" /><Stat icon={<Users />} label="Active members" value={number(stats?.activeMembers)} detail="Not suspended" /><Stat icon={<Bell />} label="Push devices" value={number(stats?.pushDevices)} detail="Registered browser subscriptions" /><Stat icon={<Fingerprint />} label="Encryption identities" value={number(stats?.encryptionIdentities)} detail="Public keys only" /></div>
             <Panel title="Automatic message deletion" subtitle="The timer applies to every existing message and every new message. Expiry is based on each message's original send time.">
               <form className="cryo-form" onSubmit={saveRetention}>
                 <label className="cryo-setting-row"><div><strong>Automatic expiry</strong><small>When enabled, messages are permanently removed from MongoDB after the selected period.</small></div><input type="checkbox" checked={retentionEnabled} onChange={(e) => setRetentionEnabled(e.target.checked)} /></label>
@@ -300,13 +299,6 @@ export default function Admin() {
                 <p className="cryo-footnote">MongoDB automatically removes expired records. Deletion can take around a minute after the expiry time. Disabling the timer removes expiry from all messages not already deleted.</p>
               </form>
             </Panel>
-            <Panel title="Clear one member's complete chat history" subtitle="Choose a member to delete every message in every conversation involving that account. Their account, profile and encryption keys remain.">
-              <div className="cryo-table-wrap"><table className="cryo-table"><thead><tr><th>Member</th><th>Status</th><th>Action</th></tr></thead><tbody>
-                {members.filter((member) => member.email?.toLowerCase() !== "ahmedcottage@gmail.com" && member.role !== "admin").map((member) => <tr key={member.authUserId}><td><strong>@{member.username}</strong><small>{member.email || "No email"}</small></td><td><span className={member.suspended ? "cryo-status off" : "cryo-status on"}>{member.suspended ? "Suspended" : "Active"}</span></td><td><button className="cryo-action suspend" disabled={busy} onClick={() => clearMemberChats(member)}><Trash2 size={14} /> Clear all chats</button></td></tr>)}
-                {!members.filter((member) => member.email?.toLowerCase() !== "ahmedcottage@gmail.com" && member.role !== "admin").length && <tr><td colSpan={3} className="cryo-empty-cell">No members available.</td></tr>}
-              </tbody></table></div>
-            </Panel>
-            <Panel title="Privacy boundary" subtitle="What this dashboard can and cannot access"><div className="cryo-privacy"><ShieldCheck size={23} /><div><strong>End-to-end encryption stays intact</strong><p>Message bodies are stored as encrypted payloads. This dashboard only counts records and never exposes ciphertext, decrypted content, private keys or safety-number trust stored on individual devices.</p></div></div></Panel>
           </div>}
 
           {section === "security" && <div className="cryo-content">
