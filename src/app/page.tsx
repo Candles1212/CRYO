@@ -2,31 +2,90 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import Image from "next/image";
 
 type Mode = "login" | "signup" | "reset";
+type StartupState = "checking" | "login" | "error" | "blocked";
 
 export default function Home() {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
-  const [busy, setBusy] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [startupState, setStartupState] = useState<StartupState>("checking");
+  const [startupError, setStartupError] = useState("");
 
   const enter = useCallback(async () => {
-    const response = await fetch("/api/profile", { cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not load profile.");
+    const response = await fetch("/api/profile", { cache: "no-store", credentials: "same-origin" });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) throw new Error("Your session has expired. Please log in again.");
+    if (response.status === 403) throw new Error(data.error || "This account cannot access CRYO.");
+    if (!response.ok) throw new Error(data.error || "Could not verify your CRYO profile.");
     window.location.replace("/chat");
   }, []);
 
+  const verifyStartup = useCallback(async () => {
+    setStartupState("checking");
+    setStartupError("");
+
+    try {
+      const supabase = createClient();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+
+      // No saved session means this is a genuine signed-out visit.
+      if (!sessionData.session) {
+        setStartupState("login");
+        return;
+      }
+
+      // Validate the saved session with Supabase before trusting it.
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!userData.user) {
+        setStartupState("login");
+        return;
+      }
+
+      // Read-only verification checks that the MongoDB profile already exists.
+      const response = await fetch("/api/profile/verify", {
+        method: "GET",
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.status === 401) {
+        setStartupState("login");
+        return;
+      }
+      if (response.status === 404) {
+        setStartupState("login");
+        return;
+      }
+      if (response.status === 403) {
+        setStartupError(data.error || "This account is not allowed to access CRYO.");
+        setStartupState("blocked");
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(data.error || "We couldn't verify your CRYO account. Please try again.");
+      }
+
+      window.location.replace("/chat");
+    } catch (cause) {
+      setStartupError(cause instanceof Error ? cause.message : "A connection problem stopped account verification.");
+      setStartupState("error");
+    }
+  }, []);
+
   useEffect(() => {
-    createClient().auth.getUser()
-      .then(async ({ data }) => { if (data.user) await enter(); })
-      .catch((cause) => setError(cause instanceof Error ? cause.message : "Could not verify your session."))
-      .finally(() => setBusy(false));
-  }, [enter]);
+    void verifyStartup();
+  }, [verifyStartup]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,7 +113,7 @@ export default function Home() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ username: clean }),
         });
-        const result = await response.json();
+        const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || "Could not create profile.");
         await enter();
       } else if (mode === "reset") {
@@ -79,11 +138,60 @@ export default function Home() {
   const title = mode === "signup" ? "Create account" : mode === "reset" ? "Reset password" : "Login";
   const submitLabel = mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Login";
 
+  if (startupState === "checking") {
+    return (
+      <main className="min-h-screen flex items-center justify-center overflow-hidden px-6" style={{ background: "radial-gradient(ellipse at 50% 38%, rgba(0,174,220,.16), transparent 43%), radial-gradient(ellipse at 12% 10%, rgba(0,105,255,.13), transparent 38%), #050b16" }}>
+        <section className="flex w-full max-w-sm flex-col items-center text-center">
+          <div className="relative mb-8 flex h-28 w-28 items-center justify-center">
+            <span className="absolute inset-0 rounded-[30px] border border-cyan-300/20 animate-ping" style={{ animationDuration: "2.8s" }} />
+            <span className="absolute inset-1 rounded-[27px] border border-sky-400/35" />
+            <Image src="/favicon.svg" alt="CRYO" width={80} height={80} priority className="relative h-20 w-20 rounded-2xl shadow-[0_0_48px_rgba(0,190,255,.2)] animate-pulse" />
+          </div>
+          <h1 className="text-3xl font-extrabold tracking-[.28em] text-white">CRYO</h1>
+          <p className="mt-2 text-sm tracking-wide text-slate-400">Connect privately.</p>
+          <div className="mt-10 flex items-center gap-3">
+            <span className="h-5 w-5 rounded-full border-2 border-sky-300/25 border-t-cyan-300 animate-spin" />
+            <span className="text-sm font-medium text-sky-100">Verifying your identity</span>
+          </div>
+          <p className="mt-3 text-xs text-slate-500">Checking secure session and user data…</p>
+          <div className="mt-8 h-1 w-48 overflow-hidden rounded-full bg-slate-800">
+            <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-blue-500 via-cyan-300 to-blue-500 animate-pulse" />
+          </div>
+          <p className="mt-5 text-[11px] tracking-wider text-slate-600">PLEASE WAIT A MOMENT</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (startupState === "error" || startupState === "blocked") {
+    return (
+      <main className="min-h-screen flex items-center justify-center px-5 py-10" style={{ background: "radial-gradient(ellipse at 50% 20%, rgba(0,125,220,.12), transparent 45%), #080d18" }}>
+        <section className="w-full max-w-md rounded-2xl border p-7 text-center sm:p-9" style={{ background: "#101a2b", borderColor: "rgba(148,163,184,.16)" }}>
+          <Image src="/favicon.svg" alt="CRYO" width={64} height={64} priority className="mx-auto mb-6 h-16 w-16 rounded-2xl" />
+          <h1 className="text-xl font-semibold text-white">{startupState === "blocked" ? "Account access restricted" : "Connection issue"}</h1>
+          <p className="mt-3 text-sm leading-6 text-slate-400">
+            {startupState === "blocked" ? startupError : "Your saved session has not been cleared. CRYO couldn't finish checking your account, usually because the connection or database is temporarily unavailable."}
+          </p>
+          {startupState === "error" && (
+            <button type="button" onClick={() => void verifyStartup()} className="mt-7 w-full rounded-xl px-4 py-3 font-semibold text-white" style={{ background: "linear-gradient(100deg,#0878f9,#20bce9)" }}>
+              Try again
+            </button>
+          )}
+          {startupState === "blocked" && (
+            <button type="button" onClick={async () => { await createClient().auth.signOut(); setStartupState("login"); setStartupError(""); }} className="mt-7 w-full rounded-xl border px-4 py-3 text-sm text-slate-200" style={{ borderColor: "rgba(148,163,184,.24)" }}>
+              Sign out
+            </button>
+          )}
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen flex items-center justify-center px-5 py-10" style={{ background: "#080d18" }}>
       <section className="w-full max-w-md rounded-2xl border p-7 sm:p-9" style={{ background: "#101a2b", borderColor: "rgba(148,163,184,.16)" }}>
         <div className="mb-8 flex justify-center">
-          <img src="/favicon.svg" alt="CRYO" className="h-14 w-14 rounded-xl" />
+          <Image src="/favicon.svg" alt="CRYO" width={56} height={56} priority className="h-14 w-14 rounded-xl" />
         </div>
         <h1 className="mb-6 text-center text-2xl font-semibold text-white">{title}</h1>
 
