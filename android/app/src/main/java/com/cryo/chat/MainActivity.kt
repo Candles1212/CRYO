@@ -17,6 +17,10 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.JavascriptInterface
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
 
@@ -26,6 +30,12 @@ class MainActivity : Activity() {
     private var pageReady = false
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private val fileChooserRequestCode = 4201
+    private val biometricPrefs by lazy { getSharedPreferences("cryo_biometric", Context.MODE_PRIVATE) }
+    private var biometricUnlocked = false
+    private var biometricPromptShowing = false
+    private val biometricAuthenticators =
+        BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,6 +50,7 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = true
         webView.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        webView.addJavascriptInterface(CryoBiometricBridge(), "CryoBiometric")
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 webView: WebView,
@@ -83,7 +94,7 @@ class MainActivity : Activity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri: Uri = request.url
-                return if (uri.host == appHost || uri.host?.endsWith(".vercel.app") == true) {
+                return if (uri.host == appHost) {
                     false
                 } else {
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -110,7 +121,97 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        registerSavedToken()
+        if (biometricPrefs.getBoolean("enabled", false) && !biometricUnlocked) {
+            if (!biometricPromptShowing) showBiometricPrompt(startupGate = true)
+        } else {
+            registerSavedToken()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        biometricUnlocked = false
+    }
+
+    private fun biometricAvailable(): Boolean {
+        return BiometricManager.from(this).canAuthenticate(biometricAuthenticators) ==
+            BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    private fun showBiometricPrompt(startupGate: Boolean) {
+        if (biometricPromptShowing) return
+        if (!biometricAvailable()) {
+            if (startupGate) {
+                biometricPrefs.edit().putBoolean("enabled", false).apply()
+                biometricUnlocked = true
+                dispatchBiometricResult(false, "Biometric authentication is unavailable. Re-enable it from Profile.")
+                registerSavedToken()
+            } else {
+                dispatchBiometricResult(false, "Set up fingerprint or a secure screen lock first.")
+            }
+            return
+        }
+
+        biometricPromptShowing = true
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(if (startupGate) "Unlock CRYO" else "Enable biometric login")
+            .setSubtitle("Verify your identity to continue")
+            .setAllowedAuthenticators(biometricAuthenticators)
+            .build()
+
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    biometricPromptShowing = false
+                    biometricUnlocked = true
+                    if (!startupGate) biometricPrefs.edit().putBoolean("enabled", true).apply()
+                    dispatchBiometricResult(true, if (startupGate) "CRYO unlocked." else "Biometric login enabled.")
+                    registerSavedToken()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    biometricPromptShowing = false
+                    dispatchBiometricResult(false, errString.toString())
+                    if (startupGate) finish()
+                }
+
+                override fun onAuthenticationFailed() {
+                    dispatchBiometricResult(false, "Fingerprint not recognized. Try again.")
+                }
+            }
+        )
+        prompt.authenticate(promptInfo)
+    }
+
+    private fun dispatchBiometricResult(success: Boolean, message: String) {
+        if (!::webView.isInitialized) return
+        val safeMessage = JSONObject.quote(message)
+        val enabled = biometricPrefs.getBoolean("enabled", false)
+        val script = "window.dispatchEvent(new CustomEvent('cryoBiometricResult',{detail:{success:" +
+            success + ",message:" + safeMessage + ",enabled:" + enabled + "}}));"
+        runOnUiThread { webView.evaluateJavascript(script, null) }
+    }
+
+    private inner class CryoBiometricBridge {
+        @JavascriptInterface
+        fun isAvailable(): Boolean = biometricAvailable()
+
+        @JavascriptInterface
+        fun isEnabled(): Boolean = biometricPrefs.getBoolean("enabled", false)
+
+        @JavascriptInterface
+        fun enable() {
+            runOnUiThread { showBiometricPrompt(startupGate = false) }
+        }
+
+        @JavascriptInterface
+        fun disable() {
+            biometricPrefs.edit().putBoolean("enabled", false).apply()
+            biometricUnlocked = true
+            dispatchBiometricResult(true, "Biometric login disabled.")
+        }
     }
 
     private fun registerSavedToken() {
