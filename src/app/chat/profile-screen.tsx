@@ -1,157 +1,48 @@
 "use client";
-
-import { useEffect, useRef, useState } from "react";
+import {useEffect,useRef,useState} from "react";
 import NotificationSettings from "@/components/notification-settings";
 import s from "./chat.module.css";
-
-type Profile = {
-  authUserId: string;
-  username: string;
-  email: string;
-  role: string;
-  displayName?: string;
-  createdAt?: string;
-  bio?: string;
-};
-type Props = {
-  profile: Profile | null;
-  totalChats: number;
-  fingerprint: string;
-  deviceVerified: boolean | null;
-  cryptoTest: string;
-  setCryptoTest: (value: string) => void;
-  resetOwnKey: () => void;
-  onSignOut: () => void;
-};
-
-async function photoData(file: File) {
-  if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
-  const image = await createImageBitmap(file);
-  const side = Math.min(image.width, image.height);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Could not process this image.");
-  context.drawImage(image, (image.width-side)/2, (image.height-side)/2, side, side, 0, 0, 256, 256);
-  return canvas.toDataURL("image/jpeg", .82);
-}
-
-export default function ProfileScreen({ profile, totalChats, fingerprint, deviceVerified, cryptoTest, setCryptoTest, resetOwnKey, onSignOut }: Props) {
-  const [editing, setEditing] = useState(false);
-  const [securityOpen, setSecurityOpen] = useState(false);
-  const [username, setUsername] = useState(profile?.username || "");
-  const [notice, setNotice] = useState("");
-  const [photoVersion, setPhotoVersion] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const isAdmin = profile?.role === "admin";
-  const joined = profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString([], { month: "short", year: "numeric" }) : "—";
-  const displayName = profile?.displayName || profile?.username || "CRYO Member";
-
-  useEffect(() => { setUsername(profile?.username || ""); }, [profile?.username]);
-
-  async function saveUsername() {
-    setBusy(true); setNotice("Saving profile…");
-    try {
-      const response = await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not save profile.");
-      setNotice("Profile updated successfully.");
-      window.location.reload();
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not save profile."); }
-    finally { setBusy(false); }
-  }
-
-  async function uploadPhoto(file?: File) {
-    if (!file) return;
-    setBusy(true); setNotice("Updating profile photo…");
-    try {
-      const photo = await photoData(file);
-      const response = await fetch("/api/avatar", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ photo }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not save photo.");
-      setPhotoVersion(Date.now()); setNotice("Profile photo updated.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not update photo."); }
-    finally { setBusy(false); if (fileInput.current) fileInput.current.value = ""; }
-  }
-
-  async function removePhoto() {
-    setBusy(true); setNotice("Removing photo…");
-    try {
-      const response = await fetch("/api/avatar", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ photo: "" }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not remove photo.");
-      setPhotoVersion(Date.now()); setNotice("Profile photo removed.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not remove photo."); }
-    finally { setBusy(false); }
-  }
-
-  const avatarUrl = "/api/avatar?v=" + photoVersion;
-  return (
-    <div className={s.profileRedesign}>
-      <div className={s.profileTop}>
-        <div><span className={s.profileEyebrow}>CRYO ACCOUNT</span><h2>Profile</h2></div>
-        <span className={s.profileGear} aria-hidden="true">⚙</span>
-      </div>
-
-      <section className={s.profileHero}>
-        <div className={s.profileAvatarWrap}>
-          <img className={s.profileAvatar} src={avatarUrl} alt="Profile photo" onError={e => { e.currentTarget.style.display = "none"; }} />
-          <span className={s.profileAvatarFallback}>{(displayName[0] || "C").toUpperCase()}</span>
-          <button className={s.profileCamera} onClick={() => fileInput.current?.click()} aria-label="Change profile photo">📷</button>
-          <input ref={fileInput} hidden type="file" accept="image/*" onChange={e => uploadPhoto(e.target.files?.[0])} />
-        </div>
-        <div className={s.profileNameBlock}>
-          <h3>{displayName} {isAdmin && <span className={s.profileVerified}>✓</span>}</h3>
-          <p>@{profile?.username || "member"}</p>
-          {isAdmin && <span className={s.adminPill}>♛ Admin</span>}
-        </div>
-      </section>
-
-      <div className={s.profileBio}>“Chat • Connect • Stay Private” <span>💙</span></div>
-
-      <section className={s.profileStats}>
-        <div><span>♟</span><small>Member Since</small><strong>{joined}</strong></div>
-        <div><span>●</span><small>Total Chats</small><strong>{totalChats}</strong></div>
-        <div><span>⬟</span><small>Account Status</small><strong className={s.activeStatus}>● Active</strong></div>
-      </section>
-
-      <section className={s.fingerprintCard}>
-        <span className={s.fingerprintIcon}>◎</span>
-        <div><strong>Fingerprint Login</strong><small>Biometric unlock for quick access</small><em>Android biometric integration required</em></div>
-        <span className={s.disabledSwitch} aria-label="Fingerprint login not enabled"><i /></span>
-      </section>
-
-      <section className={s.profileMenu}>
-        <button className={s.profileMenuRow} onClick={() => setEditing(!editing)}>
-          <span className={s.menuIcon}>✎</span><span><strong>Edit Profile</strong><small>Update your username and photo</small></span><b>›</b>
-        </button>
-        {editing && <div className={s.profileEditPanel}>
-          <label>Username<input value={username} maxLength={20} onChange={e => setUsername(e.target.value)} /></label>
-          <div className={s.profileEditActions}><button onClick={() => fileInput.current?.click()} disabled={busy}>Change photo</button><button onClick={removePhoto} disabled={busy}>Remove photo</button><button className={s.profileSave} onClick={saveUsername} disabled={busy}>Save</button></div>
-        </div>}
-        <div className={s.profileMenuRow}>
-          <span className={s.menuIcon}>♧</span><span><strong>Notifications</strong><small>Manage your notification settings</small></span><NotificationSettings />
-        </div>
-        <button className={s.profileMenuRow} onClick={() => setSecurityOpen(!securityOpen)}>
-          <span className={s.menuIcon}>♙</span><span><strong>Privacy &amp; Security</strong><small>Control your privacy and security</small></span><b>{securityOpen ? "⌄" : "›"}</b>
-        </button>
-        {securityOpen && <div className={s.profileSecurityPanel}>
-          <strong>End-to-End Encrypted</strong><small>{isAdmin ? "Your device key fingerprint" : "Device encryption test"}</small>
-          <code>{isAdmin ? (fingerprint ? fingerprint.match(/.{1,4}/g)?.join(" ") : "Preparing device identity…") : deviceVerified === null ? "Checking this device…" : deviceVerified ? "✓ Passed" : "Not verified by admin"}</code>
-          {isAdmin && <><button onClick={async () => { setCryptoTest("Testing encryption on this device…"); try { const { runEncryptionSelfTest } = await import("@/lib/e2ee"); await runEncryptionSelfTest(); setCryptoTest("Encryption self-test passed on this device."); } catch (error) { setCryptoTest(error instanceof Error ? error.message : "Encryption test failed."); } }}>◇ Verify device encryption</button><button onClick={resetOwnKey}>↻ Reset my encryption key</button></>}
-          {cryptoTest && <small role="status">{cryptoTest}</small>}
-        </div>}
-        <div className={s.profileMenuRow}><span className={s.menuIcon}>⊘</span><span><strong>Blocked Users</strong><small>Blocked-user management is not available yet</small></span><b className={s.comingSoon}>SOON</b></div>
-        <div className={s.profileMenuRow}><span className={s.menuIcon}>▤</span><span><strong>Clear My Chats</strong><small>Personal chat-history controls are not available yet</small></span><b className={s.comingSoon}>SOON</b></div>
-        <div className={s.profileMenuRow}><span className={s.menuIcon + " " + s.dangerIcon}>⚠</span><span><strong className={s.dangerText}>Delete Account</strong><small>Account deletion is managed by support</small></span><b className={s.comingSoon}>SOON</b></div>
-      </section>
-
-      <div className={s.encryptionBanner}><span>♙</span><div><strong>End-to-End Encrypted</strong><small>Your messages are protected with encryption</small></div><b>✓</b></div>
-      {isAdmin && <button className={s.adminControlButton} onClick={() => { window.location.href = "/admin"; }}>♛ &nbsp; Admin Control Center <span>›</span></button>}
-      <button className={s.signOutButton} onClick={onSignOut}>↗ Sign out of CRYO</button>
-      {notice && <p className={s.profileNotice} role="status">{notice}</p>}
-      {busy && <p className={s.profileNotice}>Please wait…</p>}
-    </div>
-  );
+type Profile={authUserId:string;username:string;email:string;role:string;displayName?:string;createdAt?:string};
+type Props={profile:Profile|null;totalChats:number;fingerprint:string;deviceVerified:boolean|null;cryptoTest:string;setCryptoTest:(v:string)=>void;resetOwnKey:()=>void;onSignOut:()=>void};
+type Blocked={userId:string;username:string};
+async function compress(file:File){if(!file.type.startsWith("image/"))throw Error("Choose an image file.");if(file.size>12*1024*1024)throw Error("Photo must be under 12 MB.");const bitmap=await createImageBitmap(file),side=Math.min(bitmap.width,bitmap.height),canvas=document.createElement("canvas");canvas.width=canvas.height=320;const ctx=canvas.getContext("2d");if(!ctx)throw Error("Could not process photo.");ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,320,320);bitmap.close();let q=.78,data=canvas.toDataURL("image/jpeg",q);while(data.length>145000&&q>.4){q-=.08;data=canvas.toDataURL("image/jpeg",q);}if(data.length>145000)throw Error("Photo is too large. Try another image.");return data;}
+export default function ProfileScreen({profile,totalChats,fingerprint,deviceVerified,cryptoTest,setCryptoTest,resetOwnKey,onSignOut}:Props){
+ const [edit,setEdit]=useState(false),[security,setSecurity]=useState(false),[blockOpen,setBlockOpen]=useState(false),[clearOpen,setClearOpen]=useState(false),[deleteOpen,setDeleteOpen]=useState(false);
+ const [username,setUsername]=useState(profile?.username||""),[blockName,setBlockName]=useState(""),[blocked,setBlocked]=useState<Blocked[]>([]),[deleteText,setDeleteText]=useState(""),[note,setNote]=useState(""),[busy,setBusy]=useState(false),[photoVersion,setPhotoVersion]=useState(Date.now());
+ const input=useRef<HTMLInputElement>(null),admin=profile?.role==="admin",name=profile?.displayName||profile?.username||"CRYO Member";
+ const joined=profile?.createdAt?new Date(profile.createdAt).toLocaleDateString([],{month:"short",year:"numeric"}):"—";
+ useEffect(()=>setUsername(profile?.username||""),[profile?.username]);
+ async function api(url:string,method="GET",body?:unknown){const r=await fetch(url,{method,cache:"no-store",headers:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Request failed.");return d;}
+ async function upload(file?:File){if(!file)return;setBusy(true);try{const photo=await compress(file);await api("/api/avatar","PUT",{photo});setPhotoVersion(Date.now());setNote("Profile photo updated.");}catch(e){setNote(e instanceof Error?e.message:"Upload failed.");}finally{setBusy(false);if(input.current)input.current.value="";}}
+ async function removePhoto(){if(!confirm("Remove your profile photo?"))return;setBusy(true);try{await api("/api/avatar","PUT",{photo:""});setPhotoVersion(Date.now());setNote("Photo removed.");}catch(e){setNote(e instanceof Error?e.message:"Could not remove photo.");}finally{setBusy(false);}}
+ async function save(){setBusy(true);try{await api("/api/profile","POST",{username});setNote("Username updated.");location.reload();}catch(e){setNote(e instanceof Error?e.message:"Could not update username.");}finally{setBusy(false);}}
+ async function loadBlocked(){try{const d=await api("/api/blocks");setBlocked(d.blocked||[]);}catch(e){setNote(e instanceof Error?e.message:"Could not load blocks.");}}
+ async function block(){setBusy(true);try{await api("/api/blocks","POST",{username:blockName});setBlockName("");await loadBlocked();setNote("Member blocked. Messaging between both accounts is disabled.");}catch(e){setNote(e instanceof Error?e.message:"Could not block member.");}finally{setBusy(false);}}
+ async function unblock(id:string){setBusy(true);try{await api("/api/blocks?userId="+encodeURIComponent(id),"DELETE");await loadBlocked();}catch(e){setNote(e instanceof Error?e.message:"Could not unblock member.");}finally{setBusy(false);}}
+ async function clear(){if(!confirm("Clear all chats from your account? Other participants may keep their copies. Your account and encryption keys will remain unchanged."))return;setBusy(true);try{await api("/api/chat/clear","POST");setNote("Your chat history has been cleared.");setClearOpen(false);}catch(e){setNote(e instanceof Error?e.message:"Could not clear chats.");}finally{setBusy(false);}}
+ async function erase(){if(deleteText!=="DELETE MY ACCOUNT")return;setBusy(true);try{await api("/api/account/delete","POST",{confirmation:deleteText});await onSignOut();}catch(e){setNote(e instanceof Error?e.message:"Account deletion failed.");}finally{setBusy(false);}}
+ return <div className={s.profileRedesign}>
+ <div className={s.profileTop}><div><span className={s.profileEyebrow}>YOUR CRYO SPACE</span><h2>Profile</h2></div><span className={s.profileGear}>⚙</span></div>
+ <section className={s.profileHero}><div className={s.profileAvatarWrap}><img key={photoVersion} className={s.profileAvatar} src={"/api/avatar?v="+photoVersion} alt="Profile" onError={e=>{e.currentTarget.style.display="none";}}/><span className={s.profileAvatarFallback}>{name[0]?.toUpperCase()||"C"}</span><button type="button" className={s.profileCamera} onClick={()=>input.current?.click()} disabled={busy}>＋</button><input ref={input} className={s.profileFileInput} type="file" accept="image/jpeg,image/png,image/webp,image/*" onChange={e=>upload(e.target.files?.[0])}/></div><div className={s.profileNameBlock}><h3>{name}{admin&&<span className={s.profileVerified}>✓</span>}</h3><p>@{profile?.username}</p>{admin&&<span className={s.adminPill}>ADMINISTRATOR</span>}<button type="button" className={s.photoTextButton} onClick={()=>input.current?.click()}>Change profile photo</button></div></section>
+ <div className={s.profileBio}>A little space to stay connected. <span>✦</span></div>
+ <section className={s.profileStats}><div><span>♟</span><small>Member since</small><strong>{joined}</strong></div><div><span>◉</span><small>Chats</small><strong>{totalChats}</strong></div><div><span>⬡</span><small>Account</small><strong className={s.activeStatus}>Active</strong></div></section>
+ <section className={s.fingerprintCard}><span className={s.fingerprintIcon}>◎</span><div><strong>Fingerprint Login</strong><small>Biometric unlock for this device</small><em>Native Android biometric support not connected yet</em></div><span className={s.disabledSwitch}><i/></span></section>
+ <section className={s.profileMenu}>
+ <button type="button" className={s.profileMenuRow} onClick={()=>setEdit(!edit)}><span className={s.menuIcon}>✎</span><span><strong>Edit profile</strong><small>Username and profile picture</small></span><b>{edit?"⌄":"›"}</b></button>
+ {edit&&<div className={s.profileEditPanel}><label>Username<input value={username} maxLength={20} onChange={e=>setUsername(e.target.value)}/></label><div className={s.profileEditActions}><button type="button" onClick={()=>input.current?.click()}>Upload photo</button><button type="button" onClick={removePhoto}>Remove photo</button><button type="button" className={s.profileSave} onClick={save} disabled={busy}>Save username</button></div></div>}
+ <div className={s.profileMenuRow}><span className={s.menuIcon}>♧</span><span><strong>Notifications</strong><small>Choose how CRYO notifies you</small></span><NotificationSettings/></div>
+ <button type="button" className={s.profileMenuRow} onClick={()=>setSecurity(!security)}><span className={s.menuIcon}>⬡</span><span><strong>Privacy &amp; security</strong><small>Encryption and device security</small></span><b>{security?"⌄":"›"}</b></button>
+ {security&&<div className={s.profileSecurityPanel}><strong>End-to-end encryption</strong><small>{admin?"This device's key fingerprint":"Your device encryption status"}</small><code>{admin?(fingerprint?fingerprint.match(/.{1,4}/g)?.join(" "):"Preparing device identity…"):deviceVerified===null?"Checking this device…":deviceVerified?"✓ Passed":"Not verified by admin"}</code>{admin&&<><button type="button" onClick={async()=>{setCryptoTest("Testing encryption…");try{const {runEncryptionSelfTest}=await import("@/lib/e2ee");await runEncryptionSelfTest();setCryptoTest("Encryption self-test passed.");}catch(e){setCryptoTest(e instanceof Error?e.message:"Test failed.");}}}>Verify device encryption</button><button type="button" onClick={resetOwnKey}>Reset my encryption key</button></>}{cryptoTest&&<small>{cryptoTest}</small>}</div>}
+ <button type="button" className={s.profileMenuRow} onClick={()=>{setBlockOpen(!blockOpen);if(!blockOpen)void loadBlocked();}}><span className={s.menuIcon}>⊘</span><span><strong>Blocked users</strong><small>Block or unblock members</small></span><b>{blockOpen?"⌄":"›"}</b></button>
+ {blockOpen&&<div className={s.profileEditPanel}><label>Block by username<input value={blockName} onChange={e=>setBlockName(e.target.value)} placeholder="Enter CRYO username"/></label><button type="button" className={s.profileSave} onClick={block} disabled={busy||!blockName.trim()}>Block member</button>{blocked.length?blocked.map(x=><div className={s.blockedRow} key={x.userId}><span>@{x.username}</span><button type="button" onClick={()=>unblock(x.userId)} disabled={busy}>Unblock</button></div>):<small>No blocked users.</small>}<small>Blocking disables messaging in both directions. Existing messages are not erased.</small></div>}
+ <button type="button" className={s.profileMenuRow} onClick={()=>setClearOpen(!clearOpen)}><span className={s.menuIcon}>▤</span><span><strong>Clear my chats</strong><small>Remove chat history from your account</small></span><b>{clearOpen?"⌄":"›"}</b></button>
+ {clearOpen&&<div className={s.profileEditPanel}><p>Messages are hidden from your account. Other participants may retain their copies. Your profile, login and encryption keys stay unchanged.</p><button type="button" className={s.profileDangerButton} onClick={clear} disabled={busy}>Clear all my chats</button></div>}
+ {!admin&&<button type="button" className={s.profileMenuRow} onClick={()=>setDeleteOpen(!deleteOpen)}><span className={s.menuIcon+" "+s.dangerIcon}>⚠</span><span><strong className={s.dangerText}>Delete account</strong><small>Permanently remove your CRYO account</small></span><b>{deleteOpen?"⌄":"›"}</b></button>}
+ {deleteOpen&&!admin&&<div className={s.profileEditPanel}><p>This permanently deletes your login, profile, messages, encryption keys and notification registrations. This cannot be undone.</p><label>Type DELETE MY ACCOUNT<input value={deleteText} onChange={e=>setDeleteText(e.target.value)} autoComplete="off"/></label><button type="button" className={s.profileDangerButton} onClick={erase} disabled={busy||deleteText!=="DELETE MY ACCOUNT"}>Permanently delete account</button></div>}
+ </section>
+ <div className={s.encryptionBanner}><span>⬡</span><div><strong>Private by design</strong><small>Encrypted conversations stay between participants</small></div><b>✓</b></div>
+ {admin&&<button type="button" className={s.adminControlButton} onClick={()=>location.href="/admin"}>Admin control center <span>›</span></button>}
+ <button type="button" className={s.signOutButton} onClick={onSignOut}>Sign out of CRYO</button>
+ {note&&<p className={s.profileNotice} role="status">{note}</p>}{busy&&<p className={s.profileNotice}>Please wait…</p>}
+ </div>;
 }
