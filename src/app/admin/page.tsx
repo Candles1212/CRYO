@@ -45,6 +45,10 @@ export default function Admin() {
   const [notice, setNotice] = useState("");
   const [eraseTarget, setEraseTarget] = useState<Member | null>(null);
   const [eraseConfirmation, setEraseConfirmation] = useState("");
+  const [retentionEnabled, setRetentionEnabled] = useState(false);
+  const [retentionValue, setRetentionValue] = useState("24");
+  const [retentionUnit, setRetentionUnit] = useState<"minutes" | "hours" | "days">("hours");
+  const [retentionLoading, setRetentionLoading] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -63,6 +67,20 @@ export default function Admin() {
   }, []);
 
   useEffect(() => { load().catch((e) => setError(e instanceof Error ? e.message : "Dashboard loading failed.")); }, [load]);
+
+  useEffect(() => {
+    fetch("/api/admin/message-retention", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load message retention.");
+        const seconds = Number(data.durationSeconds || 0);
+        setRetentionEnabled(seconds > 0);
+        if (seconds > 0 && seconds % 86400 === 0) { setRetentionValue(String(seconds / 86400)); setRetentionUnit("days"); }
+        else if (seconds > 0 && seconds % 3600 === 0) { setRetentionValue(String(seconds / 3600)); setRetentionUnit("hours"); }
+        else if (seconds > 0) { setRetentionValue(String(Math.max(1, Math.round(seconds / 60)))); setRetentionUnit("minutes"); }
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : "Could not load message retention."));
+  }, []);
 
   const filteredMembers = useMemo(() => members.filter((member) => {
     const query = search.trim().toLowerCase();
@@ -107,6 +125,38 @@ export default function Admin() {
     } catch (e) { setError(e instanceof Error ? e.message : "Member data erasure failed."); }
     finally { setBusy(false); }
   }
+  async function saveRetention(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const multiplier = retentionUnit === "days" ? 86400 : retentionUnit === "hours" ? 3600 : 60;
+    const durationSeconds = retentionEnabled ? Number(retentionValue) * multiplier : 0;
+    if (retentionEnabled && (!Number.isFinite(durationSeconds) || durationSeconds < 60 || durationSeconds > 31536000)) {
+      setError("Choose a retention period from 1 minute to 365 days.");
+      return;
+    }
+    setRetentionLoading(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/admin/message-retention", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ durationSeconds }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save retention setting.");
+      setNotice(durationSeconds ? "Message expiry updated for all existing and future messages." : "Automatic message expiry is disabled; existing messages have no expiry.");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save retention setting."); }
+    finally { setRetentionLoading(false); }
+  }
+
+  async function clearMemberChats(member: Member) {
+    if (!window.confirm(`Permanently delete every chat/message involving @${member.username}? This also removes those messages from the other participants' chat history. Accounts and encryption keys will remain.`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/admin/messages?userId=${encodeURIComponent(member.authUserId)}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not clear member chats.");
+      setNotice(`Deleted ${number(data.deletedCount)} messages involving @${member.username}. Account and encryption keys were preserved.`);
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not clear member chats."); }
+    finally { setBusy(false); }
+  }
+
   async function updateReport(report: ReportItem, status: "reviewed" | "dismissed" | "actioned") {
     if (!window.confirm(`Mark report about @${report.reportedUsername} as ${status}?`)) return;
     setBusy(true); setError(""); setNotice("");
@@ -225,8 +275,25 @@ export default function Admin() {
           </div>}
 
           {section === "messages" && <div className="cryo-content">
-            <div className="cryo-section-intro"><h2>Chat statistics</h2><p>Operational metrics only. Admins cannot read encrypted message bodies, replies or private conversations.</p></div>
+            <div className="cryo-section-intro"><h2>Chat & message management</h2><p>Manage chat retention and remove all messages belonging to one selected member. Private message contents remain encrypted and unreadable to admins.</p></div>
             <div className="cryo-stat-grid"><Stat icon={<MessageSquare />} label="Message records" value={number(stats?.totalMessages)} detail="All stored message records" /><Stat icon={<Users />} label="Active members" value={number(stats?.activeMembers)} detail="Not suspended" /><Stat icon={<Bell />} label="Push devices" value={number(stats?.pushDevices)} detail="Registered browser subscriptions" /><Stat icon={<Fingerprint />} label="Encryption identities" value={number(stats?.encryptionIdentities)} detail="Public keys only" /></div>
+            <Panel title="Automatic message deletion" subtitle="The timer applies to every existing message and every new message. Expiry is based on each message's original send time.">
+              <form className="cryo-form" onSubmit={saveRetention}>
+                <label className="cryo-setting-row"><div><strong>Automatic expiry</strong><small>When enabled, messages are permanently removed from MongoDB after the selected period.</small></div><input type="checkbox" checked={retentionEnabled} onChange={(e) => setRetentionEnabled(e.target.checked)} /></label>
+                <div className="cryo-toolbar">
+                  <label>Delete messages after<input type="number" min="1" max={retentionUnit === "days" ? "365" : retentionUnit === "hours" ? "8760" : "525600"} value={retentionValue} onChange={(e) => setRetentionValue(e.target.value)} disabled={!retentionEnabled} /></label>
+                  <label>Unit<select value={retentionUnit} onChange={(e) => setRetentionUnit(e.target.value as typeof retentionUnit)} disabled={!retentionEnabled}><option value="minutes">Minutes</option><option value="hours">Hours</option><option value="days">Days</option></select></label>
+                </div>
+                <button className="cryo-primary" disabled={retentionLoading || (retentionEnabled && !retentionValue)}><CheckCircle2 size={16} /> {retentionLoading ? "Saving…" : "Save retention setting"}</button>
+                <p className="cryo-footnote">MongoDB automatically removes expired records. Deletion can take around a minute after the expiry time. Disabling the timer removes expiry from all messages not already deleted.</p>
+              </form>
+            </Panel>
+            <Panel title="Clear one member's complete chat history" subtitle="Choose a member to delete every message in every conversation involving that account. Their account, profile and encryption keys remain.">
+              <div className="cryo-table-wrap"><table className="cryo-table"><thead><tr><th>Member</th><th>Status</th><th>Action</th></tr></thead><tbody>
+                {members.filter((member) => member.email?.toLowerCase() !== "ahmedcottage@gmail.com" && member.role !== "admin").map((member) => <tr key={member.authUserId}><td><strong>@{member.username}</strong><small>{member.email || "No email"}</small></td><td><span className={member.suspended ? "cryo-status off" : "cryo-status on"}>{member.suspended ? "Suspended" : "Active"}</span></td><td><button className="cryo-action suspend" disabled={busy} onClick={() => clearMemberChats(member)}><Trash2 size={14} /> Clear all chats</button></td></tr>)}
+                {!members.filter((member) => member.email?.toLowerCase() !== "ahmedcottage@gmail.com" && member.role !== "admin").length && <tr><td colSpan={3} className="cryo-empty-cell">No members available.</td></tr>}
+              </tbody></table></div>
+            </Panel>
             <Panel title="Privacy boundary" subtitle="What this dashboard can and cannot access"><div className="cryo-privacy"><ShieldCheck size={23} /><div><strong>End-to-end encryption stays intact</strong><p>Message bodies are stored as encrypted payloads. This dashboard only counts records and never exposes ciphertext, decrypted content, private keys or safety-number trust stored on individual devices.</p></div></div></Panel>
           </div>}
 

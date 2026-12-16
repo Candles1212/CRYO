@@ -73,7 +73,7 @@ export async function GET(request: Request) {
       { senderId: peer, recipientId: ctx.id, readAt: { $exists: false }, deleted: { $ne: true } },
       { $set: { readAt: new Date() } },
     );
-    const list = await col.find({ participants: { $all: [ctx.id, peer] }, hiddenFor: { $ne: ctx.id } })
+    const list = await col.find({ participants: { $all: [ctx.id, peer] }, hiddenFor: { $ne: ctx.id }, $or: [{ expiresAt: { $exists: false } }, { expiresAt: { $gt: new Date() } }] })
       .sort({ createdAt: -1 }).limit(300).toArray();
 
     return NextResponse.json({
@@ -122,16 +122,22 @@ export async function POST(request: Request) {
         _id: new ObjectId(body.replyTo),
         participants: { $all: [ctx.id, to] },
         deleted: { $ne: true },
+        $or: [{ expiresAt: { $exists: false } }, { expiresAt: { $gt: new Date() } }],
       });
       if (original) replyTo = String(original._id);
     }
+    const now = new Date();
+    const retention = await ctx.db.collection("app_settings").findOne({ _id: "messageRetention" as never });
+    const retentionSeconds = Number(retention?.durationSeconds || 0);
+    const expiresAt = retentionSeconds > 0 ? new Date(now.getTime() + retentionSeconds * 1000) : undefined;
     await col.insertOne({
       senderId: ctx.id,
       recipientId: to,
       participants: [ctx.id, to],
       encrypted,
       replyTo,
-      createdAt: new Date(),
+      createdAt: now,
+      ...(expiresAt ? { expiresAt } : {}),
     });
     await notify(ctx.db, to, { title: "CRYO", body: "New encrypted message", tag: ctx.id }).catch(() => {});
     return NextResponse.json({ ok: true });
