@@ -6,7 +6,6 @@ import {
   LayoutDashboard, LockKeyhole, MessageSquare, RefreshCw, Search, ShieldCheck,
   Users, XCircle, Trash2,
 } from "lucide-react";
-import AdminDevices from "@/components/admin-devices";
 
 type Member = { authUserId: string; username: string; email?: string; role?: string; suspended?: boolean; createdAt?: string };
 type Stats = { totalMembers: number; activeMembers: number; suspendedMembers: number; totalMessages: number; encryptionIdentities: number; membersWithoutEncryption: number; pushDevices: number; openReports: number; totalReports: number };
@@ -18,9 +17,8 @@ type ReportItem = { id: string; reason: string; details: string; status: string;
 const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "members", label: "Members", icon: Users },
-  { id: "messages", label: "Chat statistics", icon: MessageSquare },
+  { id: "messages", label: "Communications", icon: MessageSquare },
   { id: "security", label: "Security center", icon: ShieldCheck },
-  { id: "devices", label: "Device encryption", icon: Fingerprint },
   { id: "reports", label: "Reports & moderation", icon: CircleAlert },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "system", label: "System & settings", icon: Database },
@@ -125,6 +123,20 @@ export default function Admin() {
     } catch (e) { setError(e instanceof Error ? e.message : "Member data erasure failed."); }
     finally { setBusy(false); }
   }
+  async function resetMemberKey(member: Member) {
+    if (member.email?.toLowerCase() === "ahmedcottage@gmail.com" || member.role === "admin") return;
+    if (!window.confirm(`Reset the encryption key for @${member.username}? Older messages may remain unreadable. This does not recover old keys.`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/admin/keys?userId=${encodeURIComponent(member.authUserId)}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not reset the member key.");
+      setNotice(`Encryption key reset for @${member.username}. Ask them to reopen CRYO and complete device verification.`);
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not reset the member key."); }
+    finally { setBusy(false); }
+  }
+
   async function saveRetention(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const multiplier = retentionUnit === "days" ? 86400 : retentionUnit === "hours" ? 3600 : 60;
@@ -267,8 +279,8 @@ export default function Admin() {
           {section === "members" && <div className="cryo-content">
             <div className="cryo-section-intro"><h2>Member management</h2><p>Search accounts and suspend or restore member access. The configured owner account is protected.</p></div>
             <div className="cryo-toolbar"><div className="cryo-search"><Search size={17} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search username or email…" /></div><select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}><option value="all">All members</option><option value="active">Active</option><option value="suspended">Suspended</option></select></div>
-            <div className="cryo-table-wrap"><table className="cryo-table"><thead><tr><th>Member</th><th>Role</th><th>Joined</th><th>Status</th><th>Action</th></tr></thead><tbody>
-              {filteredMembers.map((member) => <tr key={member.authUserId}><td><strong>@{member.username}</strong><small>{member.email || "No email"}</small></td><td>{member.email?.toLowerCase() === "ahmedcottage@gmail.com" ? "Owner admin" : "Member"}</td><td>{date(member.createdAt)}</td><td><span className={member.suspended ? "cryo-status off" : "cryo-status on"}>{member.suspended ? "Suspended" : "Active"}</span></td><td>{member.email?.toLowerCase() === "ahmedcottage@gmail.com" ? <span className="cryo-protected">Protected</span> : <div className="cryo-report-actions"><button disabled={busy} className={member.suspended ? "cryo-action restore" : "cryo-action suspend"} onClick={() => toggleMember(member)}>{member.suspended ? "Restore" : "Suspend"}</button><button disabled={busy} className="cryo-action suspend" onClick={() => { setEraseTarget(member); setEraseConfirmation(""); setError(""); setNotice(""); }} title="Permanently erase this member and all CRYO data"><Trash2 size={14} /> Erase data</button></div>}</td></tr>)}
+            <div className="cryo-table-wrap"><table className="cryo-table"><thead><tr><th>Member</th><th>Role</th><th>Joined</th><th>Status</th><th>Member controls</th></tr></thead><tbody>
+              {filteredMembers.map((member) => <tr key={member.authUserId}><td><strong>@{member.username}</strong><small>{member.email || "No email"}</small></td><td>{member.email?.toLowerCase() === "ahmedcottage@gmail.com" ? "Owner admin" : "Member"}</td><td>{date(member.createdAt)}</td><td><span className={member.suspended ? "cryo-status off" : "cryo-status on"}>{member.suspended ? "Suspended" : "Active"}</span></td><td>{member.email?.toLowerCase() === "ahmedcottage@gmail.com" ? <span className="cryo-protected">Protected</span> : <div className="cryo-report-actions"><button disabled={busy} className={member.suspended ? "cryo-action restore" : "cryo-action suspend"} onClick={() => toggleMember(member)}>{member.suspended ? "Restore" : "Suspend"}</button><button disabled={busy} className="cryo-action" onClick={() => resetMemberKey(member)} title="Reset this member encryption key"><Fingerprint size={14} /> Reset key</button><button disabled={busy} className="cryo-action" onClick={() => clearMemberChats(member)} title="Clear this member chat history"><MessageSquare size={14} /> Clear chats</button><button disabled={busy} className="cryo-action suspend" onClick={() => { setEraseTarget(member); setEraseConfirmation(""); setError(""); setNotice(""); }} title="Permanently erase this member and all CRYO data"><Trash2 size={14} /> Erase data</button></div>}</td></tr>)}
               {!filteredMembers.length && <tr><td colSpan={5} className="cryo-empty-cell">No matching members found.</td></tr>}
             </tbody></table></div>
             <p className="cryo-footnote">Showing {filteredMembers.length} of {members.length} loaded member records (API limit: 500).</p>
@@ -302,8 +314,6 @@ export default function Admin() {
             <div className="cryo-stat-grid"><Stat icon={<Fingerprint />} label="Registered identities" value={number(stats?.encryptionIdentities)} detail="Public-key records" /><Stat icon={<CircleAlert />} label="Not enrolled" value={number(stats?.membersWithoutEncryption)} detail="Active accounts without a key" /><Stat icon={<ShieldCheck />} label="Suspended accounts" value={number(stats?.suspendedMembers)} detail="Blocked at API profile checks" /><Stat icon={<LockKeyhole />} label="Push subscriptions" value={number(stats?.pushDevices)} detail="Device endpoints stored" /></div>
             <Panel title="Security notes" subtitle="Current system constraints"><ul className="cryo-notes"><li>Public encryption identities are stored server-side; private keys remain on users’ devices.</li><li>Peer fingerprint trust is local to each device and cannot be centrally verified.</li><li>Key recovery, rotation and multi-device synchronization are not yet available.</li><li>Suspended members are blocked by authenticated application APIs.</li></ul></Panel>
           </div>}
-
-          {section === "devices" && <AdminDevices members={members} />}
 
           {section === "reports" && <div className="cryo-content">
             <div className="cryo-section-intro"><h2>Reports & moderation</h2><p>Review member-submitted reports. Status changes are recorded in the admin audit log.</p></div>
