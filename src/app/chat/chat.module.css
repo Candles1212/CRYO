@@ -98,8 +98,11 @@
 .fingerprintCard strong{font-size:14px;color:#f3f7ff}
 .fingerprintCard small{font-size:10px;color:#a8c6ef}
 .fingerprintCard em{font-size:9px;color:#74b6ff;font-style:normal}
-.disabledSwitch{width:42px;height:24px;border-radius:99px;background:#25344e;padding:3px;opacity:.85}
-.disabledSwitch i{display:block;width:18px;height:18px;border-radius:50%;background:#9fb3d2}
+.disabledSwitch{width:42px;height:24px;flex:0 0 42px;border:0;border-radius:99px;background:#25344e;padding:3px;opacity:.85;cursor:pointer;transition:background .2s ease}
+.disabledSwitch i{display:block;width:18px;height:18px;border-radius:50%;background:#9fb3d2;transition:transform .2s ease,background .2s ease}
+.enabledSwitch{background:#087fd0;opacity:1}
+.enabledSwitch i{transform:translateX(18px);background:#fff}
+.disabledSwitch:disabled{cursor:not-allowed;opacity:.45}
 .profileMenu{padding:4px 15px;border:1px solid rgba(94,149,255,.24);border-radius:20px;background:linear-gradient(145deg,rgba(13,26,52,.97),rgba(8,16,35,.98))}
 .profileMenuRow{display:flex;align-items:center;gap:13px;width:100%;min-height:69px;padding:12px 2px;border:0;border-bottom:1px solid rgba(119,157,218,.15);background:transparent;color:inherit;text-align:left}
 .profileMenuRow:last-child{border-bottom:0}
