@@ -2,7 +2,6 @@ package com.cryo.chat
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -19,12 +18,13 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.JavascriptInterface
 import androidx.biometric.BiometricManager
+import androidx.fragment.app.FragmentActivity
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
 
-class MainActivity : Activity() {
+class MainActivity : FragmentActivity() {
     private lateinit var webView: WebView
     private val appHost = "cryo-eosin.vercel.app"
     private var pageReady = false
