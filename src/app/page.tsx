@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import Image from "next/image";
 
 type Mode = "login" | "signup" | "reset";
 type StartupState = "checking" | "login" | "error" | "blocked";
@@ -144,7 +145,7 @@ export default function Home() {
           <div className="relative mb-8 flex h-28 w-28 items-center justify-center">
             <span className="absolute inset-0 rounded-[30px] border border-cyan-300/20 animate-ping" style={{ animationDuration: "2.8s" }} />
             <span className="absolute inset-1 rounded-[27px] border border-sky-400/35" />
-            <img src="/favicon.svg" alt="CRYO" className="relative h-20 w-20 rounded-2xl shadow-[0_0_48px_rgba(0,190,255,.2)] animate-pulse" />
+            <Image src="/favicon.svg" alt="CRYO" width={80} height={80} priority className="relative h-20 w-20 rounded-2xl shadow-[0_0_48px_rgba(0,190,255,.2)] animate-pulse" />
           </div>
           <h1 className="text-3xl font-extrabold tracking-[.28em] text-white">CRYO</h1>
           <p className="mt-2 text-sm tracking-wide text-slate-400">Connect privately.</p>
@@ -166,7 +167,7 @@ export default function Home() {
     return (
       <main className="min-h-screen flex items-center justify-center px-5 py-10" style={{ background: "radial-gradient(ellipse at 50% 20%, rgba(0,125,220,.12), transparent 45%), #080d18" }}>
         <section className="w-full max-w-md rounded-2xl border p-7 text-center sm:p-9" style={{ background: "#101a2b", borderColor: "rgba(148,163,184,.16)" }}>
-          <img src="/favicon.svg" alt="CRYO" className="mx-auto mb-6 h-16 w-16 rounded-2xl" />
+          <Image src="/favicon.svg" alt="CRYO" width={64} height={64} priority className="mx-auto mb-6 h-16 w-16 rounded-2xl" />
           <h1 className="text-xl font-semibold text-white">{startupState === "blocked" ? "Account access restricted" : "Connection issue"}</h1>
           <p className="mt-3 text-sm leading-6 text-slate-400">
             {startupState === "blocked" ? startupError : "Your saved session has not been cleared. CRYO couldn't finish checking your account, usually because the connection or database is temporarily unavailable."}
@@ -190,7 +191,7 @@ export default function Home() {
     <main className="min-h-screen flex items-center justify-center px-5 py-10" style={{ background: "#080d18" }}>
       <section className="w-full max-w-md rounded-2xl border p-7 sm:p-9" style={{ background: "#101a2b", borderColor: "rgba(148,163,184,.16)" }}>
         <div className="mb-8 flex justify-center">
-          <img src="/favicon.svg" alt="CRYO" className="h-14 w-14 rounded-xl" />
+          <Image src="/favicon.svg" alt="CRYO" width={56} height={56} priority className="h-14 w-14 rounded-xl" />
         </div>
         <h1 className="mb-6 text-center text-2xl font-semibold text-white">{title}</h1>
 
