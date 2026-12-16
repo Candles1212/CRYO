@@ -11,8 +11,8 @@ export async function GET(){
  }catch{return NextResponse.json({error:"Could not load blocked users."},{status:503});}
 }
 export async function POST(request:Request){
- try{const user=await auth();if(!user)return NextResponse.json({error:"Sign in required."},{status:401});const body=await request.json().catch(()=>null);const userId=typeof body?.userId==="string"?body.userId.trim():"";
- if(!userId||userId===user.id)return NextResponse.json({error:"Choose another member."},{status:400});const db=await getDatabase();const target=await db.collection("users").findOne({authUserId:userId,suspended:{$ne:true}});
+ try{const user=await auth();if(!user)return NextResponse.json({error:"Sign in required."},{status:401});const body=await request.json().catch(()=>null);const suppliedId=typeof body?.userId==="string"?body.userId.trim():"";const username=typeof body?.username==="string"?body.username.trim().toLowerCase().replace(/^@/,""):"";
+ if((!suppliedId&&!username)||suppliedId===user.id)return NextResponse.json({error:"Enter a valid username."},{status:400});const db=await getDatabase();const target=await db.collection("users").findOne({...(suppliedId?{authUserId:suppliedId}:{usernameLower:username}),suspended:{$ne:true}});const userId=target?.authUserId||"";if(!userId||userId===user.id)return NextResponse.json({error:"Member not found."},{status:404});
  if(!target)return NextResponse.json({error:"Member not found."},{status:404});
  await db.collection("blocked_users").updateOne({ownerId:user.id,blockedUserId:userId},{$setOnInsert:{ownerId:user.id,blockedUserId:userId,createdAt:new Date()}},{upsert:true});return NextResponse.json({ok:true});
  }catch{return NextResponse.json({error:"Could not block this member."},{status:503});}
