@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import AdminDevices from "@/components/admin-devices";
 import {
   Activity, Bell, CheckCircle2, ChevronRight, CircleAlert, Database, Fingerprint,
   LayoutDashboard, LockKeyhole, MessageSquare, RefreshCw, Search, ShieldCheck,
@@ -11,7 +12,7 @@ type Member = { authUserId: string; username: string; email?: string; role?: str
 type Stats = { totalMembers: number; activeMembers: number; suspendedMembers: number; totalMessages: number; encryptionIdentities: number; membersWithoutEncryption: number; pushDevices: number; openReports: number; totalReports: number };
 type ActivityItem = { actor?: string; action?: string; target?: string; details?: string; createdAt?: string };
 type Overview = { stats: Stats; services: { mongodb: string; supabase: string; push: string }; recentActivity: ActivityItem[]; generatedAt: string };
-type Section = "overview" | "members" | "messages" | "security" | "devices" | "reports" | "notifications" | "system" | "activity";
+type Section = "overview" | "members" | "messages" | "security" | "reports" | "notifications" | "system" | "activity";
 type ReportItem = { id: string; reason: string; details: string; status: string; createdAt?: string; reporter: string; reportedUserId: string; reportedUsername: string };
 
 const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
@@ -221,7 +222,7 @@ export default function Admin() {
 
       <section className="cryo-admin-main">
         <header className="cryo-admin-top">
-          <div><span className="cryo-eyebrow">CRYO / ADMIN</span><h1>{titleFor}</h1><p>Manage your messaging platform and monitor service health.</p></div>
+          <div><span className="cryo-eyebrow"><span className="cryo-pulse" /> CRYO / CYBER COMMAND</span><h1>{titleFor}</h1><p>Control. Secure. Monitor. Your private messaging network.</p></div>
           <div className="cryo-top-right"><span className="cryo-admin-pill"><ShieldCheck size={14} /> ADMIN</span><button className="cryo-refresh" onClick={() => load().catch((e) => setError(e.message))} disabled={busy}><RefreshCw size={16} /> Refresh</button></div>
         </header>
 
@@ -250,7 +251,7 @@ export default function Admin() {
 
         {!overview ? <div className="cryo-loading"><RefreshCw size={20} /> Loading secure admin data…</div> : <>
           {section === "overview" && <div className="cryo-content">
-            <div className="cryo-welcome"><div><span className="cryo-eyebrow">SYSTEM SNAPSHOT</span><h2>Welcome to CRYO Control Center</h2><p>Live counts from your MongoDB database. Private message contents are never shown here.</p></div><div className="cryo-welcome-mark"><LockKeyhole size={30} /></div></div>
+            <div className="cryo-welcome"><div className="cryo-welcome-copy"><span className="cryo-eyebrow"><span className="cryo-pulse" /> SECURE NETWORK / LIVE SNAPSHOT</span><h2>Welcome to the <em>CRYO</em> Command Center</h2><p>Live operational counts from MongoDB. Private message contents and encryption secrets stay inaccessible.</p><div className="cryo-welcome-meta"><span><LockKeyhole size={13}/> End-to-end privacy</span><span><Activity size={13}/> Updated {date(overview.generatedAt)}</span></div></div><div className="cryo-welcome-art" aria-hidden="true"><div className="cryo-orbit orbit-one"/><div className="cryo-orbit orbit-two"/><div className="cryo-core"><LockKeyhole size={34}/></div><span className="cryo-art-label">CRYO // SECURE</span></div></div>
             <div className="cryo-stat-grid">
               <Stat icon={<Users />} label="Total members" value={number(stats?.totalMembers)} detail={`${number(stats?.activeMembers)} active`} />
               <Stat icon={<ShieldCheck />} label="Suspended members" value={number(stats?.suspendedMembers)} detail="Account moderation" />
@@ -304,7 +305,7 @@ export default function Admin() {
           {section === "security" && <div className="cryo-content">
             <div className="cryo-section-intro"><h2>Security center</h2><p>Monitor encryption enrollment and backend authentication/database availability.</p></div>
             <div className="cryo-stat-grid"><Stat icon={<Fingerprint />} label="Registered identities" value={number(stats?.encryptionIdentities)} detail="Public-key records" /><Stat icon={<CircleAlert />} label="Not enrolled" value={number(stats?.membersWithoutEncryption)} detail="Active accounts without a key" /><Stat icon={<ShieldCheck />} label="Suspended accounts" value={number(stats?.suspendedMembers)} detail="Blocked at API profile checks" /><Stat icon={<LockKeyhole />} label="Push subscriptions" value={number(stats?.pushDevices)} detail="Device endpoints stored" /></div>
-            <Panel title="Security notes" subtitle="Current system constraints"><ul className="cryo-notes"><li>Public encryption identities are stored server-side; private keys remain on users’ devices.</li><li>Peer fingerprint trust is local to each device and cannot be centrally verified.</li><li>Key recovery, rotation and multi-device synchronization are not yet available.</li><li>Suspended members are blocked by authenticated application APIs.</li></ul></Panel>
+            <Panel title="Device encryption health" subtitle="Device test reports only — no private keys or message contents are exposed"><AdminDevices members={members} /></Panel><Panel title="Security boundaries" subtitle="What the control center can and cannot access"><ul className="cryo-notes"><li>Public encryption identities are stored server-side; private keys remain on users’ devices.</li><li>Peer fingerprint trust is local to each device and cannot be centrally verified.</li><li>Key recovery, rotation and multi-device synchronization are not yet available.</li><li>Suspended members are blocked by authenticated application APIs.</li><li>Admin tools never decrypt or display private conversations.</li></ul></Panel>
           </div>}
 
           {section === "reports" && <div className="cryo-content">
