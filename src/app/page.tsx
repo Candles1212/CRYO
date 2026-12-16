@@ -49,8 +49,8 @@ export default function Home() {
         return;
       }
 
-      // The profile endpoint verifies/loads the MongoDB user record.
-      const response = await fetch("/api/profile", {
+      // Read-only verification checks that the MongoDB profile already exists.
+      const response = await fetch("/api/profile/verify", {
         method: "GET",
         cache: "no-store",
         credentials: "same-origin",
@@ -59,6 +59,10 @@ export default function Home() {
       const data = await response.json().catch(() => ({}));
 
       if (response.status === 401) {
+        setStartupState("login");
+        return;
+      }
+      if (response.status === 404) {
         setStartupState("login");
         return;
       }
