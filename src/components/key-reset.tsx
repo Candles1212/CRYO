@@ -39,6 +39,7 @@ export default function KeyReset() {
   const [userId, setUserId] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [armed, setArmed] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -57,7 +58,7 @@ export default function KeyReset() {
   }, []);
 
   async function reset() {
-    if (!window.confirm("Reset your encryption key? Older messages will not be readable on this browser, and your other browsers will need a reset too.")) return;
+    if (!armed) { setArmed(true); return; }
     setBusy(true); setError("");
     try {
       await resetMyEncryptionKey(userId);
@@ -73,7 +74,7 @@ export default function KeyReset() {
     <div style={{ position: "fixed", left: 12, right: 12, top: "40%", zIndex: 50, padding: 16, borderRadius: 14, background: "#10233f", color: "#fff", textAlign: "center" }}>
       <p>This browser does not have your current chat key.</p>
       {isAdmin
-        ? <button className="small-action" disabled={busy} onClick={reset}>{busy ? "Resetting…" : "Reset key and chat here"}</button>
+        ? <button className="small-action" disabled={busy} onClick={reset}>{busy ? "Resetting…" : armed ? "Confirm: older messages will not be readable here" : "Reset key and chat here"}</button>
         : <p>Ask the CRYO admin to reset your key.</p>}
       <button className="small-action" onClick={() => setUserId("")}>Not now</button>
       {error && <p>{error}</p>}

@@ -73,7 +73,7 @@ export async function GET(request: Request) {
       { senderId: peer, recipientId: ctx.id, readAt: { $exists: false }, deleted: { $ne: true } },
       { $set: { readAt: new Date() } },
     );
-    const list = await col.find({ participants: { $all: [ctx.id, peer] } })
+    const list = await col.find({ participants: { $all: [ctx.id, peer] }, hiddenFor: { $ne: ctx.id } })
       .sort({ createdAt: -1 }).limit(300).toArray();
 
     return NextResponse.json({
@@ -181,5 +181,22 @@ export async function PATCH(request: Request) {
   } catch (error) {
     console.error("[CRYO chat] PATCH failed:", error instanceof Error ? error.name : "UnknownError");
     return fail("Message action failed. Please try again.", 503);
+  }
+}
+
+/** Clear this member's own copy of the chat. The other member keeps theirs; once both clear, the messages are erased. */
+export async function DELETE(request: Request) {
+  try {
+    const ctx = await context();
+    if (!ctx) return fail("Active member sign-in required.", 403);
+    const peer = new URL(request.url).searchParams.get("with") || "";
+    if (!peer || peer === ctx.id) return fail("Select a valid member.", 400);
+    const col = ctx.db.collection("messages");
+    await col.updateMany({ participants: { $all: [ctx.id, peer] } }, { $addToSet: { hiddenFor: ctx.id } });
+    await col.deleteMany({ participants: { $all: [ctx.id, peer] }, hiddenFor: { $all: [ctx.id, peer] } });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("[CRYO chat] DELETE failed:", error instanceof Error ? error.name : "UnknownError");
+    return fail("Could not clear the chat. Please try again.", 503);
   }
 }

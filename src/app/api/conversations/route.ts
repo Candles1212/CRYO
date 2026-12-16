@@ -11,7 +11,7 @@ export async function GET() {
     const profile = await db.collection("users").findOne({ authUserId: user.id, suspended: { $ne: true } });
     if (!profile) return NextResponse.json({ error: "Active member profile required." }, { status: 403 });
     const latest = await db.collection("messages").aggregate([
-      { $match: { participants: user.id } },
+      { $match: { participants: user.id, hiddenFor: { $ne: user.id } } },
       { $project: { senderId: 1, text: 1, encrypted: 1, deleted: 1, createdAt: 1, peerId: { $cond: [{ $eq: ["$senderId", user.id] }, "$recipientId", "$senderId"] } } },
       { $sort: { createdAt: -1 } },
       { $group: { _id: "$peerId", message: { $first: "$$ROOT" } } },
