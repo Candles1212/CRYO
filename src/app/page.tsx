@@ -17,6 +17,8 @@ export default function Home() {
   const [error, setError] = useState("");
   const [startupState, setStartupState] = useState<StartupState>("checking");
   const [startupError, setStartupError] = useState("");
+  const [progress, setProgress] = useState(6);
+  const [progressTarget, setProgressTarget] = useState(6);
 
   const enter = useCallback(async () => {
     const response = await fetch("/api/profile", { cache: "no-store", credentials: "same-origin" });
@@ -30,6 +32,8 @@ export default function Home() {
   const verifyStartup = useCallback(async () => {
     setStartupState("checking");
     setStartupError("");
+    setProgress(6);
+    setProgressTarget(16);
 
     try {
       const supabase = createClient();
@@ -37,7 +41,9 @@ export default function Home() {
       if (sessionError) throw sessionError;
 
       // No saved session means this is a genuine signed-out visit.
+      setProgressTarget(38);
       if (!sessionData.session) {
+        setProgressTarget(100);
         setStartupState("login");
         return;
       }
@@ -45,12 +51,15 @@ export default function Home() {
       // Validate the saved session with Supabase before trusting it.
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError) throw userError;
+      setProgressTarget(58);
       if (!userData.user) {
+        setProgressTarget(100);
         setStartupState("login");
         return;
       }
 
       // Read-only verification checks that the MongoDB profile already exists.
+      setProgressTarget(78);
       const response = await fetch("/api/profile/verify", {
         method: "GET",
         cache: "no-store",
@@ -60,10 +69,12 @@ export default function Home() {
       const data = await response.json().catch(() => ({}));
 
       if (response.status === 401) {
+        setProgressTarget(100);
         setStartupState("login");
         return;
       }
       if (response.status === 404) {
+        setProgressTarget(100);
         setStartupState("login");
         return;
       }
@@ -76,6 +87,7 @@ export default function Home() {
         throw new Error(data.error || "We couldn't verify your CRYO account. Please try again.");
       }
 
+      setProgressTarget(100);
       window.location.replace("/chat");
     } catch (cause) {
       setStartupError(cause instanceof Error ? cause.message : "A connection problem stopped account verification.");
@@ -86,6 +98,16 @@ export default function Home() {
   useEffect(() => {
     void verifyStartup();
   }, [verifyStartup]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setProgress((current) => {
+        if (current >= progressTarget) return current;
+        return Math.min(progressTarget, current + Math.max(1, Math.ceil((progressTarget - current) / 9)));
+      });
+    }, 45);
+    return () => window.clearInterval(timer);
+  }, [progressTarget]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -154,10 +176,18 @@ export default function Home() {
             <span className="text-sm font-medium text-sky-100">Verifying your identity</span>
           </div>
           <p className="mt-3 text-xs text-slate-500">Checking secure session and user data…</p>
-          <div className="mt-8 h-1 w-48 overflow-hidden rounded-full bg-slate-800">
-            <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-blue-500 via-cyan-300 to-blue-500 animate-pulse" />
+          <div className="mt-9 w-full max-w-[260px]">
+            <div className="mb-3 flex items-end justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-[.2em] text-slate-500">Secure startup</span>
+              <span className="text-2xl font-bold tabular-nums text-cyan-200">{progress}%</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full border border-white/5 bg-slate-800/90 shadow-inner">
+              <div className="relative h-full rounded-full bg-gradient-to-r from-blue-600 via-cyan-300 to-sky-400 shadow-[0_0_18px_rgba(34,211,238,.55)] transition-[width] duration-150 ease-out" style={{ width: `${progress}%` }}>
+                <span className="absolute inset-0 animate-pulse bg-white/25" />
+              </div>
+            </div>
+            <p className="mt-4 text-[11px] tracking-[.18em] text-slate-600">PLEASE WAIT · KEEPING YOUR ACCOUNT SECURE</p>
           </div>
-          <p className="mt-5 text-[11px] tracking-wider text-slate-600">PLEASE WAIT A MOMENT</p>
         </section>
       </main>
     );
