@@ -65,3 +65,71 @@
 .nav button{min-height:44px}
 @media(hover:hover){.msg:hover{box-shadow:0 5px 18px rgba(0,0,0,.12)}}
 @media(prefers-reduced-motion:reduce){.msg,.tools{animation:none!important;transition:none!important}.feed{scroll-behavior:auto}}
+
+
+/* CRYO profile screen — visual match to approved reference */
+.profileRedesign{display:flex;flex-direction:column;gap:15px;width:100%;padding:2px 0 18px;color:#eaf1ff}
+.profileTop{display:flex;align-items:center;justify-content:space-between;padding:2px 3px 0}
+.profileTop h2{margin:5px 0 0;font:700 26px "Space Grotesk",sans-serif;color:#f3f7ff}
+.profileEyebrow{font:700 9px "Space Mono",monospace;letter-spacing:.16em;color:#83a9dc}
+.profileGear{display:grid;place-items:center;width:42px;height:42px;border:1px solid rgba(105,158,255,.28);border-radius:50%;color:#d7e8ff;font-size:20px;background:rgba(9,28,62,.6)}
+.profileHero{display:flex;align-items:center;gap:17px;padding:8px 2px 5px;min-height:130px}
+.profileAvatarWrap{position:relative;flex:0 0 112px;width:112px;height:112px;border-radius:50%;padding:4px;background:linear-gradient(135deg,#16d8ff,#315dff,#9a58ff);box-shadow:0 0 24px rgba(0,129,255,.28)}
+.profileAvatar{position:absolute;inset:4px;width:104px;height:104px;object-fit:cover;border-radius:50%;z-index:2;background:#0b1c3a}
+.profileAvatarFallback{position:absolute;inset:4px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 30% 20%,#1b75d5,#08152d 70%);font:700 38px "Space Grotesk",sans-serif;color:#c9e6ff}
+.profileCamera{position:absolute;z-index:3;right:-1px;bottom:3px;width:38px;height:38px;border:2px solid #07142c;border-radius:50%;background:#152a50;color:white;font-size:17px}
+.profileNameBlock{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.profileNameBlock h3{margin:0;font:700 clamp(17px,4.4vw,23px) "Space Grotesk",sans-serif;color:#f2f6ff;overflow-wrap:anywhere}
+.profileNameBlock p{margin:0;color:#b6c8e6;font-size:13px}
+.profileVerified{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#0799f8;color:#fff;font-size:12px}
+.adminPill{padding:6px 13px;border-radius:999px;background:linear-gradient(100deg,#3826a9,#6414c7);color:#e9d5ff;font-size:11px;font-weight:700}
+.profileBio{align-self:center;padding:10px 17px;border:1px solid rgba(96,152,255,.3);border-radius:999px;background:rgba(12,32,69,.6);color:#b9d2f8;font-size:12px;text-align:center}
+.profileBio span{color:#168bff}
+.profileStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:15px 5px;border:1px solid rgba(94,149,255,.25);border-radius:20px;background:linear-gradient(145deg,rgba(13,31,64,.92),rgba(7,17,38,.96));box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.profileStats>div{display:flex;flex-direction:column;align-items:center;gap:6px;padding:2px 5px;text-align:center;min-width:0}
+.profileStats>div+div{border-left:1px solid rgba(107,157,236,.3)}
+.profileStats>div>span{font-size:20px;color:#14aaff}
+.profileStats small{font-size:10px;color:#9eb6dc}
+.profileStats strong{font-size:12px;color:#f3f7ff}
+.activeStatus{color:#39e6a1!important}
+.fingerprintCard{display:flex;align-items:center;gap:13px;padding:16px 14px;border:1px solid rgba(19,151,255,.5);border-radius:19px;background:linear-gradient(110deg,rgba(5,49,99,.72),rgba(8,20,46,.96));box-shadow:0 0 22px rgba(0,115,255,.12)}
+.fingerprintIcon{font-size:38px;color:#16c7ff;text-shadow:0 0 16px rgba(0,185,255,.45)}
+.fingerprintCard>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.fingerprintCard strong{font-size:14px;color:#f3f7ff}
+.fingerprintCard small{font-size:10px;color:#a8c6ef}
+.fingerprintCard em{font-size:9px;color:#74b6ff;font-style:normal}
+.disabledSwitch{width:42px;height:24px;border-radius:99px;background:#25344e;padding:3px;opacity:.85}
+.disabledSwitch i{display:block;width:18px;height:18px;border-radius:50%;background:#9fb3d2}
+.profileMenu{padding:4px 15px;border:1px solid rgba(94,149,255,.24);border-radius:20px;background:linear-gradient(145deg,rgba(13,26,52,.97),rgba(8,16,35,.98))}
+.profileMenuRow{display:flex;align-items:center;gap:13px;width:100%;min-height:69px;padding:12px 2px;border:0;border-bottom:1px solid rgba(119,157,218,.15);background:transparent;color:inherit;text-align:left}
+.profileMenuRow:last-child{border-bottom:0}
+button.profileMenuRow{cursor:pointer}
+.profileMenuRow>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.profileMenuRow strong{font-size:13px;color:#edf4ff}
+.profileMenuRow small{font-size:10px;line-height:1.4;color:#a1b6d9}
+.profileMenuRow>b{color:#b4cfff;font-size:24px;font-weight:400}
+.menuIcon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:11px;background:rgba(0,135,255,.13);color:#24aaff;font-size:20px}
+.dangerIcon{background:rgba(255,67,105,.1);color:#ff5374}
+.profileMenuRow .dangerText{color:#ff6b8a}
+.comingSoon{font:700 8px "Space Mono",monospace!important;letter-spacing:.06em;color:#7fa7d9!important}
+.profileEditPanel,.profileSecurityPanel{padding:13px;margin:0 0 9px 45px;border:1px solid rgba(100,153,230,.18);border-radius:13px;background:rgba(4,12,27,.7);display:grid;gap:10px}
+.profileEditPanel label{display:grid;gap:6px;color:#bcd1f1;font-size:11px}
+.profileEditPanel input{width:100%;padding:11px;border:1px solid rgba(117,162,231,.25);border-radius:10px;background:#08142a;color:white}
+.profileEditActions{display:flex;flex-wrap:wrap;gap:7px}
+.profileEditActions button,.profileSecurityPanel button{padding:8px 10px;border:1px solid rgba(110,163,244,.25);border-radius:9px;background:#14294b;color:#cfe3ff;font-size:10px}
+.profileEditActions .profileSave{background:#087fe8;color:white}
+.profileEditActions button:disabled{opacity:.5}
+.profileSecurityPanel strong{font-size:12px;color:#eaf2ff}
+.profileSecurityPanel small{font-size:10px;color:#9eb6dc}
+.profileSecurityPanel code{overflow-wrap:anywhere;color:#9fd1ff;font-size:10px;line-height:1.7}
+.encryptionBanner{display:flex;align-items:center;gap:12px;padding:14px 15px;border:1px solid rgba(0,165,255,.55);border-radius:17px;background:linear-gradient(100deg,rgba(0,61,121,.68),rgba(19,25,82,.82));box-shadow:0 0 22px rgba(0,102,255,.14)}
+.encryptionBanner>span{font-size:24px;color:#18baff}
+.encryptionBanner>div{display:flex;flex:1;flex-direction:column;gap:4px}
+.encryptionBanner strong{font-size:12px;color:#f1f7ff}
+.encryptionBanner small{font-size:10px;color:#9bc8ff}
+.encryptionBanner>b{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#19c978;color:#052c22}
+.adminControlButton{display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 16px;border:1px solid rgba(170,103,255,.4);border-radius:14px;background:linear-gradient(100deg,#302080,#124c9a);color:#fff;font-size:12px;font-weight:700}
+.adminControlButton span{font-size:20px}
+.signOutButton{padding:12px;border:1px solid rgba(255,104,126,.24);border-radius:12px;background:rgba(105,24,43,.18);color:#ff9bad;font-size:11px}
+.profileNotice{margin:0;text-align:center;color:#a7d4ff;font-size:11px}
+@media(max-width:420px){.profileHero{gap:12px}.profileAvatarWrap{flex-basis:94px;width:94px;height:94px}.profileAvatar{width:86px;height:86px}.profileNameBlock h3{font-size:17px}.profileStats{padding:12px 2px}.profileStats small{font-size:9px}.profileStats strong{font-size:11px}.profileMenu{padding:3px 11px}.fingerprintCard{gap:9px;padding:13px 10px}}
