@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import NotificationSettings from "@/components/notification-settings";
+import ProfileScreen from "./profile-screen";
 import { createClient } from "@/lib/supabase/client";
 import { resetMyEncryptionKey } from "@/components/key-reset";
 import { reportDeviceEncryptionTest } from "@/lib/device-test";
@@ -279,43 +280,16 @@ export default function Chat() {
       <main className={s.app}>
         <header className={s.bar}><img className={s.logo} src="/favicon.svg" alt="" /><h1>CRYO</h1></header>
         {tab === "profile" ? (
-          <div className={s.profile}>
-            <div className="profile-heading">
-              <span className="profile-eyebrow">YOUR ACCOUNT</span>
-              <h2>Profile &amp; Security</h2>
-              <p>Manage your identity, device encryption and private alerts.</p>
-            </div>
-
-            <section className="profile-card profile-identity">
-              {my && <>{avatar(my)}<div className="profile-identity-copy"><strong>@{my.username}</strong><small>{my.email}</small><span><i /> Account active</span></div></>}
-            </section>
-
-            <section className="profile-card profile-security-card">
-              <div className="profile-card-title"><span className="profile-card-icon">⌑</span><div><strong>End-to-end encryption</strong><small>Your private identity is stored on this device.</small></div><span className="profile-active">ACTIVE</span></div>
-              {my?.role === "admin"
-                ? <div className="profile-key"><small>YOUR DEVICE KEY FINGERPRINT</small><code>{myFingerprint ? (myFingerprint.match(/.{1,4}/g)?.join(" ") || myFingerprint) : "Preparing device identity…"}</code></div>
-                : <div className="profile-key"><small>DEVICE ENCRYPTION TEST</small><code>{deviceVerified === null ? "Checking this device…" : deviceVerified ? "✓ Passed" : "Not verified by admin"}</code></div>}
-              {my?.role === "admin" && <>
-                <button className="small-action" onClick={async () => { setCryptoTest("Testing encryption on this device…"); try { await runEncryptionSelfTest(); setCryptoTest("Encryption self-test passed on this device."); } catch (e) { setCryptoTest(e instanceof Error ? e.message : "Encryption test failed."); } }}>◇ Verify device encryption</button>
-                <button className="small-action" onClick={resetOwnKey}>↻ Reset my encryption key</button>
-                {cryptoTest && <p className="profile-feedback" role="status">{cryptoTest}</p>}
-              </>}
-            </section>
-
-            <section className="profile-card profile-preferences">
-              <div className="profile-setting">
-                <div><strong>Push notifications</strong><small>Private alerts without message previews</small></div>
-                <NotificationSettings />
-              </div>
-              <div className="profile-setting">
-                <div><strong>Read receipts</strong><small>Show when a message has been read</small></div>
-                <span className="profile-setting-value">Enabled in chats</span>
-              </div>
-            </section>
-
-            {my?.role === "admin" && <button className="small-action profile-admin-link" onClick={() => { window.location.href = "/admin"; }}>Open admin control center →</button>}
-            <button className="danger-action" onClick={signOut}>↗ Sign out of CRYO</button>
-          </div>
+          <ProfileScreen
+            profile={my}
+            totalChats={recent.length}
+            fingerprint={myFingerprint}
+            deviceVerified={deviceVerified}
+            cryptoTest={cryptoTest}
+            setCryptoTest={setCryptoTest}
+            resetOwnKey={resetOwnKey}
+            onSignOut={signOut}
+          />
         ) : (
           <>
             {forward && <button className={s.day} onClick={() => setForward("")}>Choose a chat to forward to ✕</button>}
