@@ -32,6 +32,8 @@ export default function Chat() {
   const [me, setMe] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   const [find, setFind] = useState<string | null>(null);
   const [picked, setPicked] = useState<Msg | null>(null);
   const [reply, setReply] = useState<Msg | null>(null);
@@ -234,7 +236,11 @@ export default function Chat() {
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const text = draft.trim();
-    if (!peer || !text) return;
+    if (!peer || !text || sendingRef.current) return;
+
+    // Lock synchronously: React state alone may not update before a rapid second submit.
+    sendingRef.current = true;
+    setSending(true);
     setDraft(""); setSmiles(false);
     try {
       if (editing) {
@@ -244,7 +250,13 @@ export default function Chat() {
         await api("/api/chat", "PATCH", { id: editing, action: "edit", encrypted });
       } else await sendEncrypted(peer.authUserId, text, reply?.id);
       setReply(null); setEditing(""); setError(""); await load();
-    } catch (e) { setDraft(text); show(e); }
+    } catch (e) {
+      setDraft(current => current || text);
+      show(e);
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
   }
 
   async function rename() {
@@ -369,7 +381,7 @@ export default function Chat() {
       <form className={s.compose} onSubmit={send}>
         <button type="button" className={s.icon} onClick={() => setSmiles(!smiles)}>😊</button>
         <input value={draft} onChange={e => type(e.target.value)} placeholder="Message" maxLength={4000} />
-        <button className={s.send} disabled={!draft.trim()}>➤</button>
+        <button className={s.send} disabled={!draft.trim() || sending} aria-label={sending ? "Sending message" : "Send message"}>{sending ? "…" : "➤"}</button>
       </form>
     </main>
   );
