@@ -53,6 +53,11 @@ export default function Chat() {
   const end = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ startX: number; startY: number; timer: number | null; long: boolean; element: HTMLDivElement; indicator: HTMLSpanElement | null; horizontal: boolean } | null>(null);
   const skipClick = useRef(false);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchSequence = useRef(0);
+  useEffect(() => () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+  }, []);
   function clearGestureTimer(g: NonNullable<typeof gesture.current>) {
     if (g.timer !== null) window.clearTimeout(g.timer);
     g.timer = null;
@@ -205,8 +210,14 @@ export default function Chat() {
 
   function search(value: string) {
     setQuery(value);
+    const sequence = ++searchSequence.current;
+    if (searchTimer.current) clearTimeout(searchTimer.current);
     if (value.trim().length < 2) return setFound([]);
-    api("/api/users/search?q=" + encodeURIComponent(value.trim())).then(d => setFound(d.users)).catch(show);
+    searchTimer.current = setTimeout(() => {
+      api("/api/users/search?q=" + encodeURIComponent(value.trim()))
+        .then(d => { if (sequence === searchSequence.current) setFound(d.users); })
+        .catch(error => { if (sequence === searchSequence.current) show(error); });
+    }, 250);
   }
 
   async function open(p: Person | null) {
