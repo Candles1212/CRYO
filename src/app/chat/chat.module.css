@@ -148,3 +148,17 @@ button.profileMenuRow{cursor:pointer}
 .blockedRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(193,198,215,.1);color:#dce5f5;font-size:11px}.blockedRow button{border:1px solid rgba(0,113,232,.3);border-radius:8px;padding:6px 9px;background:rgba(0,113,232,.12);color:#8fc4ff;font-size:10px}.profileEditPanel p{margin:0;color:#a5b1c4;font-size:11px;line-height:1.5}.profileDangerButton{padding:10px 12px;border:1px solid rgba(255,104,126,.25);border-radius:9px;background:rgba(143,35,55,.2);color:#ff9bad;font-size:11px;font-weight:700}.profileDangerButton:disabled{opacity:.45}
 .encryptionBanner{border-radius:14px;border-color:rgba(0,113,232,.25);background:#172235;box-shadow:none}.encryptionBanner>span{color:#76b8ff}.encryptionBanner strong{color:#e5edf9}.encryptionBanner small{color:#9eafc8}.encryptionBanner>b{background:#1c805e;color:#d9ffed}.adminControlButton{border-radius:12px;border:1px solid rgba(0,113,232,.3);background:#172b45;color:#b9d9ff;padding:13px 15px}.signOutButton{border-radius:11px;border-color:rgba(255,104,126,.18);background:rgba(127,29,29,.1);color:#ff9bad}
 @media(max-width:420px){.profileHero{gap:12px}.profileAvatarWrap{width:84px;height:84px;flex-basis:84px}.profileAvatar{width:78px;height:78px}.profileNameBlock h3{font-size:17px}}
+
+
+/* Device-local profile preferences */
+.profileSettingsPanel{margin:0 0 10px 42px;padding:4px 12px;border:1px solid rgba(193,198,215,.12);border-radius:13px;background:#101620}
+.preferenceRow{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(193,198,215,.09)}
+.preferenceRow>span{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.preferenceRow strong{color:#e2eaf7;font-size:11px}.preferenceRow small,.preferenceFootnote{color:#8f9bb0;font-size:9px;line-height:1.5}
+.preferenceSwitch{width:40px;height:23px;flex:0 0 40px;padding:3px;border:0;border-radius:99px;background:#303b4e;cursor:pointer}
+.preferenceSwitch i{display:block;width:17px;height:17px;border-radius:50%;background:#b7c5d9;transition:transform .18s ease}
+.preferenceSwitchOn{background:#0878df}.preferenceSwitchOn i{transform:translateX(17px);background:#fff}
+.preferenceFootnote{display:block;padding:9px 0 5px}
+:global(html.cryo-compact) .row{padding-top:8px;padding-bottom:8px;margin:1px 0}
+:global(html.cryo-compact) .row .avatar{width:36px;height:36px;flex-basis:36px;border-radius:12px;font-size:14px}
+:global(html.cryo-reduced-motion) *, :global(html.cryo-reduced-motion) *::before, :global(html.cryo-reduced-motion) *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
