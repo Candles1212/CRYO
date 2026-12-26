@@ -161,4 +161,4 @@ button.profileMenuRow{cursor:pointer}
 .preferenceFootnote{display:block;padding:9px 0 5px}
 :global(html.cryo-compact) .row{padding-top:8px;padding-bottom:8px;margin:1px 0}
 :global(html.cryo-compact) .row .avatar{width:36px;height:36px;flex-basis:36px;border-radius:12px;font-size:14px}
-:global(html.cryo-reduced-motion) *, :global(html.cryo-reduced-motion) *::before, :global(html.cryo-reduced-motion) *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+:global(html.cryo-reduced-motion) .row, :global(html.cryo-reduced-motion) .msg, :global(html.cryo-reduced-motion) .tools, :global(html.cryo-reduced-motion) .nav button, :global(html.cryo-reduced-motion) .tabs button, :global(html.cryo-reduced-motion) .profileRedesign *{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
